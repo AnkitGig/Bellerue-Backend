@@ -1,0 +1,295 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  OPERATOR
+  DRIVER
+  CUSTOMER
+}
+
+enum Status {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+  REUPLOAD_REQUESTED
+}
+
+enum TripStatus {
+  REQUESTED
+  ACCEPTED
+  ARRIVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  phone        String?  @unique
+  passwordHash String
+  name         String
+  role         Role
+  language     String   @default("en")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  operatorId String?
+  operator   Operator? @relation(fields: [operatorId], references: [id], onDelete: SetNull)
+
+  driver   Driver?
+  customer Customer?
+
+  notifications Notification[]
+}
+
+model Operator {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  contact     String
+  email       String?
+  phone       String?
+  vat         String   @unique
+  regNo       String?
+  address     String?
+  postalCode  String?
+  city        String
+  country     String   @default("Belgium")
+  website     String?
+  description String?  @db.Text
+  logo        String?
+  status      Status   @default(PENDING)
+  reason      String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       User[]
+  vehicles    Vehicle[]
+  memberships Membership[]
+  assignments Assignment[]
+  trips       Trip[]
+  documents   CompanyDocument[]
+}
+
+model Driver {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  licenceNumber String?
+  licenceExpiry String?
+  address       String?
+  isOnline      Boolean  @default(false)
+  ratingAvg     Float    @default(5)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  memberships Membership[]
+  assignments Assignment[]
+  trips       Trip[]
+  documents   CompanyDocument[]
+  ratings     Rating[]
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ratingAvg Float    @default(5)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  addresses SavedAddress[]
+  trips     Trip[]
+  ratings   Rating[]
+}
+
+model SavedAddress {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label      String
+  address    String
+  lat        Float
+  lng        Float
+  createdAt  DateTime @default(now())
+}
+
+model Vehicle {
+  id          String   @id @default(cuid())
+  operatorId  String
+  operator    Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  plate       String   @unique
+  model       String
+  fuel        String
+  seats       Int
+  year        Int?
+  vehicleType String?
+  colour      String?
+  insurer     String?
+  policyNo    String?
+  image       String?
+  status      Status   @default(PENDING)
+  reason      String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignments Assignment[]
+  trips       Trip[]
+  documents   CompanyDocument[]
+}
+
+model Membership {
+  id         String   @id @default(cuid())
+  driverId   String
+  driver     Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  operatorId String
+  operator   Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  status     Status   @default(PENDING)
+  reason     String?  @db.Text
+  appliedAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([driverId, operatorId])
+}
+
+model Assignment {
+  id         String    @id @default(cuid())
+  operatorId String
+  operator   Operator  @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  driverId   String
+  driver     Driver    @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  vehicleId  String
+  vehicle    Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  start      DateTime
+  end        DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model Trip {
+  id            String     @id @default(cuid())
+  code          String     @unique
+  operatorId    String?
+  operator      Operator?  @relation(fields: [operatorId], references: [id], onDelete: SetNull)
+  driverId      String?
+  driver        Driver?    @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  vehicleId     String?
+  vehicle       Vehicle?   @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  customerId    String?
+  customer      Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  pickup        String
+  destination   String
+  pickupLat     Float?
+  pickupLng     Float?
+  destLat       Float?
+  destLng       Float?
+  km            Float      @default(0)
+  amount        Decimal    @default(0) @db.Decimal(10, 2)
+  driverEarning Decimal    @default(0) @db.Decimal(10, 2)
+  platformFee   Decimal    @default(0) @db.Decimal(10, 2)
+  status        TripStatus @default(REQUESTED)
+  cancelReason  String?    @db.Text
+  tripDate      DateTime   @default(now())
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  payment Payment?
+  ratings Rating[]
+}
+
+model CompanyDocument {
+  id         String   @id @default(cuid())
+  operatorId String
+  operator   Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  vehicleId  String?
+  vehicle    Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  driverId   String?
+  driver     Driver?  @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  type       String
+  name       String
+  mime       String?
+  url        String?
+  uploadedAt DateTime @default(now())
+  expiry     String?
+  status     Status   @default(PENDING)
+  reason     String?  @db.Text
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  tripId         String        @unique
+  trip           Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  amount         Decimal       @db.Decimal(10, 2)
+  currency       String        @default("EUR")
+  method         String        @default("card")
+  providerRef    String?
+  status         PaymentStatus @default(PENDING)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Rating {
+  id         String    @id @default(cuid())
+  tripId     String
+  trip       Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  driverId   String?
+  driver     Driver?   @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  byRole     Role
+  score      Int
+  comment    String?   @db.Text
+  createdAt  DateTime  @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  audience  String
+  title     String
+  text      String   @db.Text
+  read      Boolean  @default(false)
+  archived  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ReportHistory {
+  id          String   @id @default(cuid())
+  type        String
+  operatorId  String?
+  format      String   @default("CSV")
+  generatedBy String?
+  createdAt   DateTime @default(now())
+}
+
+model PlatformSetting {
+  id            String   @id @default("default")
+  platformName  String   @default("Bellerue")
+  supportEmail  String   @default("support@bellerue.be")
+  country       String   @default("Belgium")
+  defaultLang   String   @default("en")
+  currency      String   @default("EUR")
+  timezone      String   @default("Europe/Brussels")
+  feeRate       Float    @default(0.05)
+  documentTypes Json
+  showBadge     Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+}
