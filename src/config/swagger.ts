@@ -1,0 +1,515 @@
+export const swaggerSpec = {
+  openapi: '3.0.3',
+  info: {
+    title: 'Bellerue API',
+    version: '1.0.0',
+    description:
+      'REST API documentation for Bellerue — Super Admin, Operator, Driver App, and Customer App.',
+  },
+  servers: [
+    {
+      url: 'http://localhost:5000/api/v1',
+      description: 'Local Development Server',
+    },
+  ],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      },
+    },
+  },
+  security: [{ bearerAuth: [] }],
+  tags: [
+    { name: 'Health' },
+    { name: 'Auth' },
+    { name: 'Admin' },
+    { name: 'Operator' },
+    { name: 'Driver App' },
+    { name: 'Customer App' },
+  ],
+  paths: {
+    '/health': {
+      get: {
+        tags: ['Health'],
+        summary: 'API Health Check',
+        security: [],
+        responses: { 200: { description: 'Service is running' } },
+      },
+    },
+    '/auth/login': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Login (Admin, Operator, Driver, Customer)',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'password'],
+                properties: {
+                  email: { type: 'string', example: 'admin@demo.be' },
+                  password: { type: 'string', example: 'demo1234' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Returns user + accessToken + refreshToken' } },
+      },
+    },
+    '/auth/register': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Register Driver or Customer',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'email', 'password'],
+                properties: {
+                  name: { type: 'string', example: 'Thomas Peeters' },
+                  email: { type: 'string', example: 'thomas@example.be' },
+                  phone: { type: 'string', example: '+32 470 12 34 56' },
+                  password: { type: 'string', example: 'secret123' },
+                  role: { type: 'string', enum: ['CUSTOMER', 'DRIVER'], default: 'CUSTOMER' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Account created' } },
+      },
+    },
+    '/auth/refresh': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Refresh access token',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['refreshToken'],
+                properties: { refreshToken: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'New tokens issued' } },
+      },
+    },
+    '/auth/me': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Get logged-in user profile',
+        responses: { 200: { description: 'Current user' } },
+      },
+    },
+
+    // ADMIN
+    '/admin/operators': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List operators (paginated)',
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 10 } },
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Operators list' } },
+      },
+      post: {
+        tags: ['Admin'],
+        summary: 'Create operator',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'contact', 'vat', 'city'],
+                properties: {
+                  name: { type: 'string', example: 'Antwerp Mobility BV' },
+                  contact: { type: 'string', example: 'Luc Janssens' },
+                  email: { type: 'string', example: 'info@antwerp-mobility.be' },
+                  phone: { type: 'string', example: '+32 475 11 22 33' },
+                  vat: { type: 'string', example: 'BE 0412.345.678' },
+                  city: { type: 'string', example: 'Antwerp' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Operator created' } },
+      },
+    },
+    '/admin/operators/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Get operator details',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Operator details' } },
+      },
+    },
+    '/admin/operators/{id}/status': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Update operator status',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: {
+                    type: 'string',
+                    enum: ['PENDING', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'SUSPENDED', 'REUPLOAD_REQUESTED'],
+                  },
+                  reason: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Operator status updated' } },
+      },
+    },
+    '/admin/vehicles': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List all vehicles',
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 10 } },
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'fuel', in: 'query', schema: { type: 'string' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Vehicles list' } },
+      },
+    },
+    '/admin/vehicles/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Get vehicle details',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Vehicle details' } },
+      },
+    },
+    '/admin/vehicles/{id}/status': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Approve / reject / request docs for vehicle',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: { type: 'string', enum: ['APPROVED', 'REJECTED', 'UNDER_REVIEW', 'REUPLOAD_REQUESTED'] },
+                  reason: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Vehicle status updated' } },
+      },
+    },
+    '/admin/drivers': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List all drivers',
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 10 } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Drivers list' } },
+      },
+    },
+    '/admin/drivers/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Get driver details',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Driver details' } },
+      },
+    },
+    '/admin/trips': {
+      get: { tags: ['Admin'], summary: 'List all trips', responses: { 200: { description: 'Trips list' } } },
+    },
+    '/admin/trips/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Get trip details',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Trip details' } },
+      },
+    },
+    '/admin/revenue/summary': {
+      get: { tags: ['Admin'], summary: 'Platform revenue summary', responses: { 200: { description: 'Totals' } } },
+    },
+    '/admin/notifications': {
+      get: { tags: ['Admin'], summary: 'Admin notifications', responses: { 200: { description: 'List' } } },
+    },
+    '/admin/notifications/read-all': {
+      patch: { tags: ['Admin'], summary: 'Mark all admin notifications read', responses: { 200: { description: 'Done' } } },
+    },
+    '/admin/settings': {
+      get: { tags: ['Admin'], summary: 'Get platform settings', responses: { 200: { description: 'Settings' } } },
+      patch: { tags: ['Admin'], summary: 'Update platform settings', responses: { 200: { description: 'Updated' } } },
+    },
+
+    // OPERATOR
+    '/operator/company': {
+      get: { tags: ['Operator'], summary: 'Get own company profile', responses: { 200: { description: 'Profile' } } },
+      patch: { tags: ['Operator'], summary: 'Update own company profile', responses: { 200: { description: 'Updated' } } },
+    },
+    '/operator/vehicles': {
+      get: { tags: ['Operator'], summary: 'List own vehicles', responses: { 200: { description: 'Vehicles' } } },
+      post: { tags: ['Operator'], summary: 'Add vehicle', responses: { 201: { description: 'Created' } } },
+    },
+    '/operator/vehicles/{id}': {
+      get: {
+        tags: ['Operator'],
+        summary: 'Get own vehicle details',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Vehicle' } },
+      },
+      delete: {
+        tags: ['Operator'],
+        summary: 'Delete vehicle (if no trips/assignments)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Deleted' } },
+      },
+    },
+    '/operator/driver-requests': {
+      get: { tags: ['Operator'], summary: 'List driver join requests', responses: { 200: { description: 'Requests' } } },
+    },
+    '/operator/driver-requests/{id}/status': {
+      patch: {
+        tags: ['Operator'],
+        summary: 'Approve / reject / suspend driver request',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Updated' } },
+      },
+    },
+    '/operator/assignments': {
+      get: { tags: ['Operator'], summary: 'List vehicle assignments', responses: { 200: { description: 'Assignments' } } },
+      post: { tags: ['Operator'], summary: 'Assign vehicle to driver', responses: { 201: { description: 'Assigned' } } },
+    },
+    '/operator/assignments/{id}/end': {
+      patch: {
+        tags: ['Operator'],
+        summary: 'End active assignment today',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Ended' } },
+      },
+    },
+    '/operator/assignments/{id}': {
+      delete: {
+        tags: ['Operator'],
+        summary: 'Cancel future scheduled assignment',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Cancelled' } },
+      },
+    },
+    '/operator/trips': {
+      get: { tags: ['Operator'], summary: 'List operator trips', responses: { 200: { description: 'Trips' } } },
+    },
+    '/operator/earnings/summary': {
+      get: { tags: ['Operator'], summary: 'Operator earnings summary', responses: { 200: { description: 'Earnings' } } },
+    },
+
+    // DRIVER APP
+    '/driver/status': {
+      patch: {
+        tags: ['Driver App'],
+        summary: 'Toggle driver online/offline',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['isOnline'],
+                properties: { isOnline: { type: 'boolean', example: true } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Status updated' } },
+      },
+    },
+    '/driver/location': {
+      patch: {
+        tags: ['Driver App'],
+        summary: 'Update driver GPS location (in-memory)',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['lat', 'lng'],
+                properties: {
+                  lat: { type: 'number', example: 50.8503 },
+                  lng: { type: 'number', example: 4.3517 },
+                  heading: { type: 'number', example: 90 },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Location updated' } },
+      },
+    },
+    '/driver/memberships/apply': {
+      post: {
+        tags: ['Driver App'],
+        summary: 'Apply to join an operator',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['operatorId'],
+                properties: { operatorId: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Application submitted' } },
+      },
+    },
+    '/driver/rides/requests': {
+      get: { tags: ['Driver App'], summary: 'List incoming ride requests', responses: { 200: { description: 'Requests' } } },
+    },
+    '/driver/rides/{tripId}/accept': {
+      post: {
+        tags: ['Driver App'],
+        summary: 'Accept ride request',
+        parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Accepted' } },
+      },
+    },
+    '/driver/rides/{tripId}/arrived': {
+      post: {
+        tags: ['Driver App'],
+        summary: 'Mark arrived at pickup',
+        parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Arrived' } },
+      },
+    },
+    '/driver/rides/{tripId}/start': {
+      post: {
+        tags: ['Driver App'],
+        summary: 'Start trip',
+        parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'In progress' } },
+      },
+    },
+    '/driver/rides/{tripId}/complete': {
+      post: {
+        tags: ['Driver App'],
+        summary: 'Complete trip & calculate earnings',
+        parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Completed' } },
+      },
+    },
+    '/driver/rides/{tripId}/cancel': {
+      post: {
+        tags: ['Driver App'],
+        summary: 'Cancel ride',
+        parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Cancelled' } },
+      },
+    },
+    '/driver/trips': {
+      get: { tags: ['Driver App'], summary: 'Driver trip history', responses: { 200: { description: 'Trips' } } },
+    },
+
+    // CUSTOMER APP
+    '/customer/booking/estimate': {
+      post: {
+        tags: ['Customer App'],
+        summary: 'Estimate ride fare',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { km: { type: 'number', example: 12.5 } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Fare estimate' } },
+      },
+    },
+    '/customer/booking/nearby-drivers': {
+      get: {
+        tags: ['Customer App'],
+        summary: 'Get nearby online drivers',
+        responses: { 200: { description: 'Live drivers list' } },
+      },
+    },
+    '/customer/booking/request': {
+      post: {
+        tags: ['Customer App'],
+        summary: 'Book a new ride',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['pickup', 'destination'],
+                properties: {
+                  pickup: { type: 'string', example: 'Brussels Midi' },
+                  destination: { type: 'string', example: 'Zaventem Airport' },
+                  km: { type: 'number', example: 17.6 },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Ride requested' } },
+      },
+    },
+    '/customer/booking/active': {
+      get: { tags: ['Customer App'], summary: 'Get active ongoing ride', responses: { 200: { description: 'Active ride' } } },
+    },
+    '/customer/booking/{tripId}/cancel': {
+      post: {
+        tags: ['Customer App'],
+        summary: 'Cancel ride',
+        parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Cancelled' } },
+      },
+    },
+    '/customer/trips': {
+      get: { tags: ['Customer App'], summary: 'Customer ride history', responses: { 200: { description: 'Trips' } } },
+    },
+  },
+};
