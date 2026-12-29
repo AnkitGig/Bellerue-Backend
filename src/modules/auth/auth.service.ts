@@ -80,6 +80,26 @@ export const authService = {
     return Object.values(OPERATOR_PLANS);
   },
 
+  async searchOperators(q: string) {
+    const query = q.trim();
+    if (!query) return [];
+    return prisma.operator.findMany({
+      where: {
+        OR: [
+          { name: { contains: query, mode: 'insensitive' } },
+          { phone: { contains: query, mode: 'insensitive' } },
+        ],
+      },
+      select: {
+        id: true,
+        name: true,
+        city: true,
+      },
+      take: 10,
+      orderBy: { name: 'asc' },
+    });
+  },
+
   async lookupOperatorByVat(vat: string) {
     const cleaned = vat.trim();
     if (!cleaned) throw new ApiError(400, 'VAT or registration number is required.');

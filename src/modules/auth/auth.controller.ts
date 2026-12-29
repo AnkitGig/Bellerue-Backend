@@ -7,6 +7,12 @@ export const authController = {
     res.json({ success: true, data: authService.getOperatorPlans() });
   }),
 
+  searchOperators: asyncHandler(async (req: Request, res: Response) => {
+    const q = String(req.query.q ?? '');
+    const data = await authService.searchOperators(q);
+    res.json({ success: true, data });
+  }),
+
   lookupOperator: asyncHandler(async (req: Request, res: Response) => {
     const vat = String(req.query.vat ?? '');
     const result = await authService.lookupOperatorByVat(vat);

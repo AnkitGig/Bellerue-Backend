@@ -15,6 +15,7 @@ const router = Router();
 
 router.get('/operator/plans', authController.operatorPlans);
 router.get('/operator/lookup', authController.lookupOperator);
+router.get('/operators/search', authController.searchOperators);
 router.post(
   '/operator/register',
   uploadOperatorRegistrationDocs,

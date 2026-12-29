@@ -47,6 +47,15 @@ export const swaggerSpec = {
         responses: { 200: { description: 'Plan definitions with capacity & earn-first amounts' } },
       },
     },
+    '/auth/operators/search': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Public privacy-safe operator search (returns id, name, city only)',
+        security: [],
+        parameters: [{ name: 'q', in: 'query', required: true, schema: { type: 'string', example: 'Senne' } }],
+        responses: { 200: { description: 'Matching operators list' } },
+      },
+    },
     '/auth/operator/lookup': {
       get: {
         tags: ['Auth'],
