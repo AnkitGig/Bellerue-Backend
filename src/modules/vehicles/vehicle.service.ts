@@ -24,7 +24,10 @@ export const vehicleService = {
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
-        include: { operator: { select: { id: true, name: true, code: true } } },
+        include: {
+          operator: { select: { id: true, name: true, code: true } },
+          category: { select: { id: true, name: true, slug: true, image: true, minSeats: true, maxSeats: true } },
+        },
       }),
       prisma.vehicle.count({ where }),
     ]);
@@ -34,7 +37,13 @@ export const vehicleService = {
   async getById(id: string, scopedOperatorId?: string) {
     const v = await prisma.vehicle.findFirst({
       where: { id, ...(scopedOperatorId ? { operatorId: scopedOperatorId } : {}) },
-      include: { operator: true, documents: true, assignments: true, trips: { take: 10, orderBy: { tripDate: 'desc' } } },
+      include: {
+        operator: true,
+        category: true,
+        documents: true,
+        assignments: true,
+        trips: { take: 10, orderBy: { tripDate: 'desc' } },
+      },
     });
     if (!v) throw new ApiError(404, 'Vehicle not found.');
     return v;
