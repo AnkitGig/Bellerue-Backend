@@ -8,7 +8,11 @@ export const driverService = {
     const where: Record<string, unknown> = {};
     if (query.search) {
       where.user = {
-        OR: [{ name: { contains: query.search } }, { email: { contains: query.search } }, { phone: { contains: query.search } }],
+        OR: [
+          { name: { contains: query.search, mode: 'insensitive' } },
+          { email: { contains: query.search, mode: 'insensitive' } },
+          { phone: { contains: query.search, mode: 'insensitive' } },
+        ],
       };
     }
     const [items, total] = await Promise.all([
@@ -16,9 +20,17 @@ export const driverService = {
         where,
         skip,
         take: limit,
+        orderBy: { createdAt: 'desc' },
         include: {
           user: { select: { id: true, name: true, email: true, phone: true } },
-          memberships: { include: { operator: { select: { id: true, name: true } } } },
+          memberships: {
+            include: { operator: { select: { id: true, name: true } } },
+          },
+          documents: { select: { id: true, status: true } },
+          trips: {
+            where: { status: 'COMPLETED' },
+            select: { driverEarning: true },
+          },
           _count: { select: { trips: true } },
         },
       }),
