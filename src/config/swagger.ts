@@ -39,6 +39,14 @@ export const swaggerSpec = {
         responses: { 200: { description: 'Service is running' } },
       },
     },
+    '/vehicle-categories': {
+      get: {
+        tags: ['Customer App'],
+        summary: 'List active vehicle categories (public / ride picker)',
+        security: [],
+        responses: { 200: { description: 'Active vehicle categories sorted by sortOrder' } },
+      },
+    },
     '/auth/operator/plans': {
       get: {
         tags: ['Auth'],
@@ -327,6 +335,110 @@ export const swaggerSpec = {
           },
         },
         responses: { 200: { description: 'Vehicle status updated' } },
+      },
+    },
+    '/admin/vehicle-categories': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List all vehicle categories (active & inactive)',
+        responses: { 200: { description: 'Vehicle categories list' } },
+      },
+      post: {
+        tags: ['Admin'],
+        summary: 'Create vehicle category (supports image upload)',
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['name'],
+                properties: {
+                  name: { type: 'string', example: 'Bellerue Taxi' },
+                  description: { type: 'string', example: 'Licensed Brussels taxi' },
+                  minSeats: { type: 'integer', default: 1 },
+                  maxSeats: { type: 'integer', default: 4 },
+                  baseFare: { type: 'number', example: 2.5 },
+                  perKm: { type: 'number', example: 1.8 },
+                  perMin: { type: 'number', example: 0.35 },
+                  minFare: { type: 'number', example: 6.0 },
+                  commissionPercent: { type: 'number', example: 0 },
+                  sortOrder: { type: 'integer', example: 1 },
+                  isActive: { type: 'boolean', default: true },
+                  image: { type: 'string', format: 'binary', description: 'Category vehicle image (PNG/JPG/WEBP)' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Vehicle category created' } },
+      },
+    },
+    '/admin/vehicle-categories/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Get vehicle category by ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Vehicle category details' } },
+      },
+      patch: {
+        tags: ['Admin'],
+        summary: 'Update vehicle category (supports image upload)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: false,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  description: { type: 'string' },
+                  minSeats: { type: 'integer' },
+                  maxSeats: { type: 'integer' },
+                  baseFare: { type: 'number' },
+                  perKm: { type: 'number' },
+                  perMin: { type: 'number' },
+                  minFare: { type: 'number' },
+                  commissionPercent: { type: 'number' },
+                  sortOrder: { type: 'integer' },
+                  isActive: { type: 'boolean' },
+                  image: { type: 'string', format: 'binary' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Vehicle category updated' } },
+      },
+      delete: {
+        tags: ['Admin'],
+        summary: 'Delete vehicle category (if no vehicles assigned)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Vehicle category deleted' } },
+      },
+    },
+    '/admin/documents/{id}/status': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Approve / reject / request re-upload for a document',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: { type: 'string', enum: ['APPROVED', 'REJECTED', 'UNDER_REVIEW', 'REUPLOAD_REQUESTED'] },
+                  reason: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Document status updated' } },
       },
     },
     '/admin/drivers': {
