@@ -4,12 +4,15 @@ import adminRoutes from './admin.routes';
 import customerRoutes from './customer.routes';
 import driverRoutes from './driver.routes';
 import operatorRoutes from './operator.routes';
+import { vehicleCategoryController } from '../modules/vehicle-categories/vehicleCategory.controller';
 
 const router = Router();
 
 router.get('/health', (_req, res) => {
   res.json({ success: true, service: 'bellerue-backend', status: 'ok' });
 });
+
+router.get('/vehicle-categories', vehicleCategoryController.listPublic);
 
 router.use('/auth', authRoutes);
 router.use('/admin', adminRoutes);

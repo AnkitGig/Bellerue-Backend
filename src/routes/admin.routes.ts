@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authMiddleware } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/role.middleware';
 import { validateBody } from '../middlewares/validate.middleware';
+import { uploadCategoryImage } from '../middlewares/upload.middleware';
 import { documentController } from '../modules/documents/document.controller';
 import { driverController } from '../modules/drivers/driver.controller';
 import { notificationController } from '../modules/notifications/notification.controller';
@@ -12,6 +13,7 @@ import { settingController } from '../modules/settings/setting.controller';
 import { tripController } from '../modules/trips/trip.controller';
 import { vehicleController } from '../modules/vehicles/vehicle.controller';
 import { vehicleStatusSchema } from '../modules/vehicles/vehicle.schema';
+import { vehicleCategoryController } from '../modules/vehicle-categories/vehicleCategory.controller';
 
 const router = Router();
 router.use(authMiddleware, requireRole('SUPER_ADMIN'));
@@ -26,6 +28,13 @@ router.patch('/operators/:id/status', validateBody(updateOperatorStatusSchema), 
 router.get('/vehicles', vehicleController.listAdmin);
 router.get('/vehicles/:id', vehicleController.getById);
 router.patch('/vehicles/:id/status', validateBody(vehicleStatusSchema), vehicleController.setStatus);
+
+// Vehicle Categories
+router.get('/vehicle-categories', vehicleCategoryController.listAdmin);
+router.post('/vehicle-categories', uploadCategoryImage, vehicleCategoryController.create);
+router.get('/vehicle-categories/:id', vehicleCategoryController.getById);
+router.patch('/vehicle-categories/:id', uploadCategoryImage, vehicleCategoryController.update);
+router.delete('/vehicle-categories/:id', vehicleCategoryController.remove);
 
 // Drivers
 router.get('/drivers', driverController.list);

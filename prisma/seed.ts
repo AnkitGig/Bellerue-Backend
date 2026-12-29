@@ -107,6 +107,59 @@ async function main() {
     },
   });
 
+  // Default vehicle categories (shown in Customer app "Choose a ride")
+  const categories = [
+    {
+      name: 'Bellerue Taxi',
+      slug: 'bellerue-taxi',
+      description: 'Licensed Brussels taxi',
+      minSeats: 1,
+      maxSeats: 4,
+      baseFare: 2.5,
+      perKm: 1.8,
+      perMin: 0.35,
+      minFare: 6.0,
+      commissionPercent: 0,
+      sortOrder: 1,
+      isActive: true,
+    },
+    {
+      name: 'Comfort Sedan',
+      slug: 'comfort-sedan',
+      description: 'Spacious hybrid',
+      minSeats: 1,
+      maxSeats: 4,
+      baseFare: 3.0,
+      perKm: 2.1,
+      perMin: 0.4,
+      minFare: 7.5,
+      commissionPercent: 0,
+      sortOrder: 2,
+      isActive: true,
+    },
+    {
+      name: 'Van XL',
+      slug: 'van-xl',
+      description: 'Group & luggage',
+      minSeats: 1,
+      maxSeats: 8,
+      baseFare: 4.0,
+      perKm: 2.6,
+      perMin: 0.5,
+      minFare: 9.5,
+      commissionPercent: 0,
+      sortOrder: 3,
+      isActive: true,
+    },
+  ];
+  for (const cat of categories) {
+    await prisma.vehicleCategory.upsert({
+      where: { slug: cat.slug },
+      update: {},
+      create: cat,
+    });
+  }
+
   console.log('Seed completed! Demo password for all users: demo1234');
 }
 

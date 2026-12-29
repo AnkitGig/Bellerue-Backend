@@ -1,6 +1,7 @@
 import { upload } from '../config/storage';
 
 export const uploadSingleDocument = upload.single('file');
+export const uploadCategoryImage = upload.single('image');
 
 export const uploadOperatorRegistrationDocs = upload.fields([
   { name: 'companyRegDoc', maxCount: 1 },
