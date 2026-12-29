@@ -3,6 +3,22 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { authService } from './auth.service';
 
 export const authController = {
+  operatorPlans: asyncHandler(async (_req: Request, res: Response) => {
+    res.json({ success: true, data: authService.getOperatorPlans() });
+  }),
+
+  lookupOperator: asyncHandler(async (req: Request, res: Response) => {
+    const vat = String(req.query.vat ?? '');
+    const result = await authService.lookupOperatorByVat(vat);
+    res.json({ success: true, data: result });
+  }),
+
+  registerOperator: asyncHandler(async (req: Request, res: Response) => {
+    const files = (req.files as Record<string, Express.Multer.File[]> | undefined) ?? {};
+    const result = await authService.registerOperator(req.body, files);
+    res.status(201).json({ success: true, data: result });
+  }),
+
   login: asyncHandler(async (req: Request, res: Response) => {
     const result = await authService.login(req.body.email, req.body.password);
     res.json({ success: true, data: result });

@@ -1,7 +1,61 @@
+import type { Plan } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../config/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { signAccessToken, signRefreshToken, verifyRefreshToken, type TokenPayload } from '../../utils/jwt';
+
+export const OPERATOR_PLANS: Record<
+  Plan,
+  {
+    id: Plan;
+    name: string;
+    priceMonthly: number;
+    vehicles: number;
+    drivers: number;
+    bonusDrivers: number;
+    includedDriverCapacity: number;
+    extraVehiclePrice: number;
+    freeToEarn: number;
+    freeDaysAfterPayment: number;
+  }
+> = {
+  BASIC: {
+    id: 'BASIC',
+    name: 'Basic',
+    priceMonthly: 99,
+    vehicles: 1,
+    drivers: 2,
+    bonusDrivers: 1,
+    includedDriverCapacity: 3,
+    extraVehiclePrice: 35,
+    freeToEarn: 100,
+    freeDaysAfterPayment: 30,
+  },
+  PRO: {
+    id: 'PRO',
+    name: 'Pro',
+    priceMonthly: 199,
+    vehicles: 2,
+    drivers: 4,
+    bonusDrivers: 2,
+    includedDriverCapacity: 6,
+    extraVehiclePrice: 30,
+    freeToEarn: 200,
+    freeDaysAfterPayment: 30,
+  },
+  PREMIUM: {
+    id: 'PREMIUM',
+    name: 'Premium',
+    priceMonthly: 299,
+    vehicles: 4,
+    drivers: 8,
+    bonusDrivers: 3,
+    includedDriverCapacity: 11,
+    extraVehiclePrice: 25,
+    freeToEarn: 300,
+    freeDaysAfterPayment: 30,
+  },
+};
 
 function toTokenPayload(user: {
   id: string;
@@ -22,6 +76,170 @@ function toTokenPayload(user: {
 }
 
 export const authService = {
+  getOperatorPlans() {
+    return Object.values(OPERATOR_PLANS);
+  },
+
+  async lookupOperatorByVat(vat: string) {
+    const cleaned = vat.trim();
+    if (!cleaned) throw new ApiError(400, 'VAT or registration number is required.');
+    const found = await prisma.operator.findFirst({
+      where: {
+        OR: [
+          { vat: { equals: cleaned, mode: 'insensitive' } },
+          { regNo: { equals: cleaned, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, code: true, name: true, vat: true, address: true, city: true, country: true },
+    });
+    return { found: Boolean(found), operator: found };
+  },
+
+  async registerOperator(
+    data: {
+      companyName: string;
+      vatNumber: string;
+      companyAddress?: string;
+      city: string;
+      country: string;
+      alsoDriver: boolean;
+      plan: Plan;
+      name: string;
+      phone?: string;
+      email: string;
+      password: string;
+      vehicleCount: number;
+      invitedDriverIds: string[];
+      licenseRegions: { region: string; dueDate?: string }[];
+      acceptedTerms: boolean;
+    },
+    files: Record<string, Express.Multer.File[]> = {}
+  ) {
+    const email = data.email.toLowerCase().trim();
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (existingUser) throw new ApiError(409, 'Email is already registered.');
+
+    const existingVat = await prisma.operator.findUnique({ where: { vat: data.vatNumber.trim() } });
+    if (existingVat) throw new ApiError(409, 'An operator with this VAT number is already registered.');
+
+    // Recompute authoritative plan limits server-side
+    const planMeta = OPERATOR_PLANS[data.plan];
+    if (data.invitedDriverIds.length > planMeta.includedDriverCapacity) {
+      throw new ApiError(
+        400,
+        `Selected ${planMeta.name} plan includes up to ${planMeta.includedDriverCapacity} drivers.`
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(data.password, 10);
+    const opCount = await prisma.operator.count();
+    const code = `OP-${String(opCount + 1).padStart(3, '0')}`;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const operator = await tx.operator.create({
+        data: {
+          code,
+          name: data.companyName.trim(),
+          contact: data.name.trim(),
+          email,
+          phone: data.phone,
+          vat: data.vatNumber.trim(),
+          address: data.companyAddress,
+          city: data.city || 'Brussels',
+          country: data.country || 'Belgium',
+          status: 'PENDING',
+          plan: planMeta.id,
+          vehicleCapacity: data.vehicleCount,
+          driverCapacity: planMeta.includedDriverCapacity,
+          freeToEarn: planMeta.freeToEarn,
+          alsoDriver: data.alsoDriver,
+          licenseRegions: data.licenseRegions,
+          invitedDriverIds: data.invitedDriverIds,
+          acceptedTerms: data.acceptedTerms,
+          description: `Plan: ${planMeta.name} (€${planMeta.priceMonthly}/mo) · ${data.vehicleCount} vehicle(s)${data.alsoDriver ? ' · Also a driver' : ''}`,
+        },
+      });
+
+      const user = await tx.user.create({
+        data: {
+          name: data.name.trim(),
+          email,
+          phone: data.phone,
+          passwordHash,
+          role: 'OPERATOR',
+          operatorId: operator.id,
+          driver: data.alsoDriver ? { create: { address: data.companyAddress } } : undefined,
+        },
+        include: { driver: true, customer: true },
+      });
+
+      const docMappings: { field: string; type: string; region?: string }[] = [
+        { field: 'companyRegDoc', type: 'Company registration' },
+        { field: 'brusselsLicenseDoc', type: 'Brussels license', region: 'Brussels' },
+        { field: 'flandersLicenseDoc', type: 'Flanders license', region: 'Flanders' },
+        { field: 'walloniaLicenseDoc', type: 'Wallonia license', region: 'Wallonia' },
+      ];
+
+      const createdDocs = [];
+      for (const mapping of docMappings) {
+        const file = files[mapping.field]?.[0];
+        if (!file) continue;
+        const regionMeta = mapping.region
+          ? data.licenseRegions.find((r) => r.region === mapping.region)
+          : undefined;
+        const doc = await tx.companyDocument.create({
+          data: {
+            operatorId: operator.id,
+            type: mapping.type,
+            name: file.originalname,
+            mime: file.mimetype,
+            url: `/uploads/${file.filename}`,
+            expiry: regionMeta?.dueDate ?? null,
+            status: 'PENDING',
+          },
+        });
+        createdDocs.push(doc);
+      }
+
+      await tx.notification.create({
+        data: {
+          audience: 'admin',
+          title: 'New operator request',
+          text: `${operator.name} (${planMeta.name} plan) submitted an operator registration for review.`,
+        },
+      });
+
+      return { operator, user, documents: createdDocs };
+    });
+
+    const payload = toTokenPayload(result.user);
+    return {
+      user: {
+        id: result.user.id,
+        name: result.user.name,
+        email: result.user.email,
+        phone: result.user.phone,
+        role: result.user.role,
+        operatorId: result.operator.id,
+        driverId: payload.driverId,
+      },
+      operator: {
+        id: result.operator.id,
+        code: result.operator.code,
+        name: result.operator.name,
+        status: result.operator.status,
+        plan: result.operator.plan,
+        vehicleCapacity: result.operator.vehicleCapacity,
+        driverCapacity: result.operator.driverCapacity,
+        freeToEarn: Number(result.operator.freeToEarn),
+        freeDaysAfterPayment: planMeta.freeDaysAfterPayment,
+      },
+      documents: result.documents,
+      accessToken: signAccessToken(payload),
+      refreshToken: signRefreshToken(payload),
+    };
+  },
+
   async login(email: string, password: string) {
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase().trim() },
@@ -115,7 +333,7 @@ export const authService = {
         role: true,
         language: true,
         operatorId: true,
-        operator: { select: { id: true, code: true, name: true, status: true } },
+        operator: { select: { id: true, code: true, name: true, status: true, plan: true } },
         driver: { select: { id: true, isOnline: true, licenceExpiry: true, ratingAvg: true } },
         customer: { select: { id: true, ratingAvg: true } },
       },

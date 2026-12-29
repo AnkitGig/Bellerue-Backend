@@ -23,6 +23,12 @@ enum Status {
   REUPLOAD_REQUESTED
 }
 
+enum Plan {
+  BASIC
+  PRO
+  PREMIUM
+}
+
 enum TripStatus {
   REQUESTED
   ACCEPTED
@@ -76,9 +82,17 @@ model Operator {
   website     String?
   description String?  @db.Text
   logo        String?
-  status      Status   @default(PENDING)
-  reason      String?  @db.Text
-  createdAt   DateTime @default(now())
+  status          Status   @default(PENDING)
+  reason          String?  @db.Text
+  plan            Plan     @default(BASIC)
+  vehicleCapacity Int      @default(1)
+  driverCapacity  Int      @default(3)
+  freeToEarn      Decimal  @default(100) @db.Decimal(10, 2)
+  alsoDriver      Boolean  @default(false)
+  licenseRegions  Json?
+  invitedDriverIds Json?
+  acceptedTerms   Boolean  @default(false)
+  createdAt       DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   users       User[]
@@ -146,9 +160,17 @@ model Vehicle {
   insurer     String?
   policyNo    String?
   image       String?
-  status      Status   @default(PENDING)
-  reason      String?  @db.Text
-  createdAt   DateTime @default(now())
+  status          Status   @default(PENDING)
+  reason          String?  @db.Text
+  plan            Plan     @default(BASIC)
+  vehicleCapacity Int      @default(1)
+  driverCapacity  Int      @default(3)
+  freeToEarn      Decimal  @default(100) @db.Decimal(10, 2)
+  alsoDriver      Boolean  @default(false)
+  licenseRegions  Json?
+  invitedDriverIds Json?
+  acceptedTerms   Boolean  @default(false)
+  createdAt       DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   assignments Assignment[]

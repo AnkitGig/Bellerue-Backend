@@ -39,6 +39,61 @@ export const swaggerSpec = {
         responses: { 200: { description: 'Service is running' } },
       },
     },
+    '/auth/operator/plans': {
+      get: {
+        tags: ['Auth'],
+        summary: 'List operator subscription plans (Basic, Pro, Premium)',
+        security: [],
+        responses: { 200: { description: 'Plan definitions with capacity & earn-first amounts' } },
+      },
+    },
+    '/auth/operator/lookup': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Lookup company by VAT or registration number',
+        security: [],
+        parameters: [{ name: 'vat', in: 'query', required: true, schema: { type: 'string', example: 'BE 0478.123.456' } }],
+        responses: { 200: { description: 'Lookup result' } },
+      },
+    },
+    '/auth/operator/register': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Register operator account (5-step onboarding)',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['companyName', 'vatNumber', 'name', 'email', 'password', 'acceptedTerms'],
+                properties: {
+                  companyName: { type: 'string', example: 'Technorizen Mobility BV' },
+                  vatNumber: { type: 'string', example: 'BE 0999.111.222' },
+                  companyAddress: { type: 'string', example: 'Rue Royale 10, 1000 Brussels' },
+                  alsoDriver: { type: 'boolean', default: false },
+                  plan: { type: 'string', enum: ['BASIC', 'PRO', 'PREMIUM'], default: 'BASIC' },
+                  name: { type: 'string', example: 'Ankit Chouhan' },
+                  phone: { type: 'string', example: '+32 470 00 00 99' },
+                  email: { type: 'string', example: 'operator@example.be' },
+                  password: { type: 'string', example: 'demo1234' },
+                  vehicleCount: { type: 'integer', default: 1 },
+                  invitedDriverIds: { type: 'string', example: '[]' },
+                  licenseRegions: { type: 'string', example: '[{"region":"Brussels","dueDate":"2027-06-12"}]' },
+                  acceptedTerms: { type: 'boolean', example: true },
+                  companyRegDoc: { type: 'string', format: 'binary', description: 'Company registration image/PDF (max 10 MB)' },
+                  brusselsLicenseDoc: { type: 'string', format: 'binary', description: 'Brussels license image/PDF' },
+                  flandersLicenseDoc: { type: 'string', format: 'binary', description: 'Flanders license image/PDF' },
+                  walloniaLicenseDoc: { type: 'string', format: 'binary', description: 'Wallonia license image/PDF' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Operator application submitted (status: PENDING)' } },
+      },
+    },
     '/auth/login': {
       post: {
         tags: ['Auth'],
