@@ -72,6 +72,22 @@ export const operatorRegisterSchema = z.object({
   ),
 });
 
+export const driverRegisterSchema = z.object({
+  firstName: z.string().trim().min(1, 'First name is required'),
+  lastName: z.string().trim().optional().default(''),
+  phone: z.string().trim().optional(),
+  email: z.string().email('Valid email is required'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+  hasOperator: z.preprocess(toBool, z.boolean()).default(false),
+  operatorId: z.string().trim().optional(),
+  acceptedTerms: z.preprocess(
+    toBool,
+    z.literal(true, {
+      errorMap: () => ({ message: 'You must accept the terms and privacy policy.' }),
+    })
+  ),
+});
+
 export const refreshSchema = z.object({
   refreshToken: z.string().min(10),
 });

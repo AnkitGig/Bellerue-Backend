@@ -240,6 +240,106 @@ export const authService = {
     };
   },
 
+  async registerDriver(
+    data: {
+      firstName: string;
+      lastName: string;
+      phone?: string;
+      email: string;
+      password: string;
+      hasOperator: boolean;
+      operatorId?: string;
+      acceptedTerms: boolean;
+    },
+    files: Record<string, Express.Multer.File[]> = {}
+  ) {
+    const email = data.email.toLowerCase().trim();
+    const exists = await prisma.user.findUnique({ where: { email } });
+    if (exists) throw new ApiError(409, 'Email is already registered.');
+
+    const fullName = `${data.firstName} ${data.lastName}`.trim();
+    const passwordHash = await bcrypt.hash(data.password, 10);
+
+    const linkedOperator =
+      data.hasOperator && data.operatorId
+        ? await prisma.operator.findUnique({ where: { id: data.operatorId } })
+        : null;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name: fullName,
+          email,
+          phone: data.phone,
+          passwordHash,
+          role: 'DRIVER',
+          driver: { create: {} },
+        },
+        include: { driver: true, customer: true },
+      });
+
+      const driverId = user.driver!.id;
+
+      let membership = null;
+      if (linkedOperator) {
+        membership = await tx.membership.create({
+          data: { driverId, operatorId: linkedOperator.id, status: 'PENDING' },
+        });
+      }
+
+      const createdDocs = [];
+      if (linkedOperator) {
+        const docMappings = [
+          { field: 'idDoc', type: 'Identity document' },
+          { field: 'drivingLicenceDoc', type: 'Driving licence' },
+          { field: 'driverCardDoc', type: 'Driver card' },
+        ];
+        for (const mapping of docMappings) {
+          const file = files[mapping.field]?.[0];
+          if (!file) continue;
+          const doc = await tx.companyDocument.create({
+            data: {
+              operatorId: linkedOperator.id,
+              driverId,
+              type: mapping.type,
+              name: file.originalname,
+              mime: file.mimetype,
+              url: `/uploads/${file.filename}`,
+              status: 'PENDING',
+            },
+          });
+          createdDocs.push(doc);
+        }
+      }
+
+      await tx.notification.create({
+        data: {
+          audience: linkedOperator ? linkedOperator.id : 'admin',
+          title: 'New driver application',
+          text: `${fullName} submitted a driver registration for review.`,
+        },
+      });
+
+      return { user, membership, documents: createdDocs };
+    });
+
+    const payload = toTokenPayload(result.user);
+    return {
+      user: {
+        id: result.user.id,
+        name: result.user.name,
+        email: result.user.email,
+        phone: result.user.phone,
+        role: result.user.role,
+        driverId: payload.driverId,
+      },
+      membership: result.membership,
+      documents: result.documents,
+      accessToken: signAccessToken(payload),
+      refreshToken: signRefreshToken(payload),
+    };
+  },
+
   async login(email: string, password: string) {
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase().trim() },

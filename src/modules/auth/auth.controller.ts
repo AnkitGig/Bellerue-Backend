@@ -19,6 +19,12 @@ export const authController = {
     res.status(201).json({ success: true, data: result });
   }),
 
+  registerDriver: asyncHandler(async (req: Request, res: Response) => {
+    const files = (req.files as Record<string, Express.Multer.File[]> | undefined) ?? {};
+    const result = await authService.registerDriver(req.body, files);
+    res.status(201).json({ success: true, data: result });
+  }),
+
   login: asyncHandler(async (req: Request, res: Response) => {
     const result = await authService.login(req.body.email, req.body.password);
     res.json({ success: true, data: result });

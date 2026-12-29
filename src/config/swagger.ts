@@ -94,6 +94,38 @@ export const swaggerSpec = {
         responses: { 201: { description: 'Operator application submitted (status: PENDING)' } },
       },
     },
+    '/auth/driver/register': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Register driver account (5-step onboarding with documents)',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['firstName', 'email', 'password', 'acceptedTerms'],
+                properties: {
+                  firstName: { type: 'string', example: 'Shesh' },
+                  lastName: { type: 'string', example: 'Singh' },
+                  phone: { type: 'string', example: '+32 470 00 00 01' },
+                  email: { type: 'string', example: 'newdriver@bellerue.be' },
+                  password: { type: 'string', example: 'demo1234' },
+                  hasOperator: { type: 'boolean', default: false },
+                  operatorId: { type: 'string' },
+                  acceptedTerms: { type: 'boolean', example: true },
+                  idDoc: { type: 'string', format: 'binary', description: 'Document ID (PDF/PNG/JPG, max 10 MB)' },
+                  drivingLicenceDoc: { type: 'string', format: 'binary', description: 'Driving licence document' },
+                  driverCardDoc: { type: 'string', format: 'binary', description: 'Driver card document' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Driver application submitted for review' } },
+      },
+    },
     '/auth/login': {
       post: {
         tags: ['Auth'],

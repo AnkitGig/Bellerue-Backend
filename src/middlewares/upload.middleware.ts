@@ -8,3 +8,9 @@ export const uploadOperatorRegistrationDocs = upload.fields([
   { name: 'flandersLicenseDoc', maxCount: 1 },
   { name: 'walloniaLicenseDoc', maxCount: 1 },
 ]);
+
+export const uploadDriverRegistrationDocs = upload.fields([
+  { name: 'idDoc', maxCount: 1 },
+  { name: 'drivingLicenceDoc', maxCount: 1 },
+  { name: 'driverCardDoc', maxCount: 1 },
+]);

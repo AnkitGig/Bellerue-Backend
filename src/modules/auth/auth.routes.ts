@@ -1,9 +1,15 @@
 import { Router } from 'express';
 import { authMiddleware } from '../../middlewares/auth.middleware';
-import { uploadOperatorRegistrationDocs } from '../../middlewares/upload.middleware';
+import { uploadDriverRegistrationDocs, uploadOperatorRegistrationDocs } from '../../middlewares/upload.middleware';
 import { validateBody } from '../../middlewares/validate.middleware';
 import { authController } from './auth.controller';
-import { loginSchema, operatorRegisterSchema, refreshSchema, registerSchema } from './auth.schema';
+import {
+  driverRegisterSchema,
+  loginSchema,
+  operatorRegisterSchema,
+  refreshSchema,
+  registerSchema,
+} from './auth.schema';
 
 const router = Router();
 
@@ -14,6 +20,12 @@ router.post(
   uploadOperatorRegistrationDocs,
   validateBody(operatorRegisterSchema),
   authController.registerOperator
+);
+router.post(
+  '/driver/register',
+  uploadDriverRegistrationDocs,
+  validateBody(driverRegisterSchema),
+  authController.registerDriver
 );
 
 router.post('/login', validateBody(loginSchema), authController.login);
