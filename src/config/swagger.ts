@@ -653,7 +653,7 @@ export const swaggerSpec = {
     '/driver/status': {
       patch: {
         tags: ['Driver App'],
-        summary: 'Toggle driver online/offline',
+        summary: 'Toggle driver online/offline (optionally pass initial GPS location)',
         requestBody: {
           required: true,
           content: {
@@ -661,7 +661,12 @@ export const swaggerSpec = {
               schema: {
                 type: 'object',
                 required: ['isOnline'],
-                properties: { isOnline: { type: 'boolean', example: true } },
+                properties: {
+                  isOnline: { type: 'boolean', example: true },
+                  lat: { type: 'number', example: 50.8503, description: 'Optional initial latitude' },
+                  lng: { type: 'number', example: 4.3517, description: 'Optional initial longitude' },
+                  heading: { type: 'number', example: 90, description: 'Optional heading' },
+                },
               },
             },
           },
@@ -672,7 +677,7 @@ export const swaggerSpec = {
     '/driver/location': {
       patch: {
         tags: ['Driver App'],
-        summary: 'Update driver GPS location (in-memory)',
+        summary: 'Update driver live GPS location (saved in memory + PostgreSQL + Socket broadcast)',
         requestBody: {
           required: true,
           content: {

@@ -1,4 +1,5 @@
 import type { Server, Socket } from 'socket.io';
+import { prisma } from '../config/prisma';
 import { locationStore } from '../config/redis';
 
 export function registerTrackingSockets(io: Server, socket: Socket) {
@@ -6,15 +7,35 @@ export function registerTrackingSockets(io: Server, socket: Socket) {
     const driverId = socket.data.user?.driverId as string | undefined;
     if (!driverId) return;
 
+    const lat = Number(payload?.lat);
+    const lng = Number(payload?.lng);
+    const heading = payload?.heading !== undefined ? Number(payload.heading) : undefined;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    const now = new Date();
     const loc = {
       driverId,
-      lat: payload.lat,
-      lng: payload.lng,
-      heading: payload.heading,
-      updatedAt: Date.now(),
+      lat,
+      lng,
+      heading: Number.isFinite(heading) ? heading : undefined,
+      updatedAt: now.getTime(),
     };
-    // Stored in-memory for now (swap to Redis later)
+
+    // Fast in-memory store + PostgreSQL persistence so location survives restarts
     locationStore.set(loc);
+    prisma.driver
+      .update({
+        where: { id: driverId },
+        data: {
+          currentLat: lat,
+          currentLng: lng,
+          heading: Number.isFinite(heading) ? heading : null,
+          lastLocationAt: now,
+        },
+      })
+      .catch(() => {
+        // Non-blocking DB sync
+      });
 
     io.to('role:SUPER_ADMIN').emit('driver:location:update', loc);
     if (payload.tripId) {

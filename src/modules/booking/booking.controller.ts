@@ -133,10 +133,44 @@ export const bookingController = {
   }),
 
   nearbyDrivers: asyncHandler(async (_req: Request, res: Response) => {
+    const mem = locationStore.getAll();
+    if (mem.length > 0) {
+      res.status(200).json({
+        success: true,
+        statusCode: 200,
+        data: mem,
+      });
+      return;
+    }
+
+    // Fallback to PostgreSQL if server restarted (empty in-memory store)
+    const drivers = await prisma.driver.findMany({
+      where: {
+        isOnline: true,
+        currentLat: { not: null },
+        currentLng: { not: null },
+      },
+      select: {
+        id: true,
+        currentLat: true,
+        currentLng: true,
+        heading: true,
+        lastLocationAt: true,
+      },
+    });
+
+    const data = drivers.map((d) => ({
+      driverId: d.id,
+      lat: d.currentLat!,
+      lng: d.currentLng!,
+      heading: d.heading ?? undefined,
+      updatedAt: d.lastLocationAt ? d.lastLocationAt.getTime() : Date.now(),
+    }));
+
     res.status(200).json({
       success: true,
       statusCode: 200,
-      data: locationStore.getAll(),
+      data,
     });
   }),
 
