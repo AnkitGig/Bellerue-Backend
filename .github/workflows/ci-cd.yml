@@ -48,12 +48,11 @@ jobs:
         with:
           clean: false
 
-      - name: Create ENV File
+      - name: Create .env file safely
         run: |
           rm -f .env
-          printf '%s' "${{ secrets.DEV_ENV_BASE64 }}" | base64 -d | tr -d '\r' > .env
+          printf "%s" "${{ secrets.PROD_ENV }}" > .env
           chmod 600 .env
-          ls -lah .env
 
       - name: Ensure uploads directory
         run: |
@@ -87,12 +86,11 @@ jobs:
         with:
           clean: false
 
-      - name: Create ENV File
+      - name: Create .env file safely
         run: |
           rm -f .env
-          printf '%s' "${{ secrets.PROD_ENV_BASE64 }}" | base64 -d | tr -d '\r' > .env
+          printf "%s" "${{ secrets.PROD_ENV }}" > .env
           chmod 600 .env
-          ls -lah .env
 
       - name: Ensure uploads directory
         run: |
