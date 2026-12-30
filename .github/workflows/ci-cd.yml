@@ -35,7 +35,7 @@ jobs:
         run: npm run build
 
   # -------------------------------------------------------------
-  #  Deploy to Development (Using Docker on self-hosted runner)
+  #  Deploy to Development (Self-hosted runner + PM2)
   # -------------------------------------------------------------
   deploy-dev:
     name: Deploy to Development
@@ -43,12 +43,6 @@ jobs:
     if: github.ref == 'refs/heads/develop'
     runs-on: [self-hosted]
     steps:
-      - name: Pre-checkout fix uploads permissions
-        run: |
-          if [ -d "uploads" ]; then
-            docker run --rm -v "$(pwd)/uploads:/data" alpine chmod -R 777 /data
-          fi
-
       - name: Checkout code
         uses: actions/checkout@v4
         with:
@@ -61,17 +55,26 @@ jobs:
           chmod 600 .env
           ls -lah .env
 
-      - name: Post-checkout ensure uploads permissions
+      - name: Ensure uploads directory
         run: |
           mkdir -p uploads
-          docker run --rm -v "$(pwd)/uploads:/data" alpine chmod -R 777 /data
 
-      - name: Deploy with Docker Compose
+      - name: Install, Build & Restart with PM2
         run: |
-          docker compose up -d --build --force-recreate --remove-orphans
+          export PATH=$PATH:/usr/local/bin:~/.nvm/versions/node/$(ls ~/.nvm/versions/node 2>/dev/null | tail -n 1)/bin
+          npm ci
+          npm run prisma:generate
+          npx prisma db push
+          npm run build
+          if pm2 describe bellerue-backend-dev > /dev/null 2>&1; then
+            pm2 reload bellerue-backend-dev --update-env
+          else
+            pm2 start dist/server.js --name bellerue-backend-dev
+          fi
+          pm2 save
 
   # -------------------------------------------------------------
-  #  Deploy to Production (Using Docker on self-hosted runner)
+  #  Deploy to Production (Self-hosted runner + PM2)
   # -------------------------------------------------------------
   deploy-prod:
     name: Deploy to Production
@@ -79,12 +82,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted]
     steps:
-      - name: Pre-checkout fix uploads permissions
-        run: |
-          if [ -d "uploads" ]; then
-            docker run --rm -v "$(pwd)/uploads:/data" alpine chmod -R 777 /data
-          fi
-
       - name: Checkout code
         uses: actions/checkout@v4
         with:
@@ -97,11 +94,20 @@ jobs:
           chmod 600 .env
           ls -lah .env
 
-      - name: Post-checkout ensure uploads permissions
+      - name: Ensure uploads directory
         run: |
           mkdir -p uploads
-          docker run --rm -v "$(pwd)/uploads:/data" alpine chmod -R 777 /data
 
-      - name: Deploy with Docker Compose
+      - name: Install, Build & Restart with PM2
         run: |
-          docker compose up -d --build --force-recreate --remove-orphans
+          export PATH=$PATH:/usr/local/bin:~/.nvm/versions/node/$(ls ~/.nvm/versions/node 2>/dev/null | tail -n 1)/bin
+          npm ci
+          npm run prisma:generate
+          npx prisma db push
+          npm run build
+          if pm2 describe bellerue-backend > /dev/null 2>&1; then
+            pm2 reload bellerue-backend --update-env
+          else
+            pm2 start dist/server.js --name bellerue-backend
+          fi
+          pm2 save
