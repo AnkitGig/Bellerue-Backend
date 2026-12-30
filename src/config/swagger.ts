@@ -8,7 +8,7 @@ export const swaggerSpec = {
   },
   servers: [
     {
-      url: process.env.SWAGGER_BASE_URL || 'https://node.aitechnotech.in/Bellerue/api',
+      url: process.env.SWAGGER_BASE_URL || 'https://node.aitechnotech.in/bellerue/api/v1',
       description: 'Production Server',
     },
     {
