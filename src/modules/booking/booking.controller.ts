@@ -59,7 +59,7 @@ export const bookingController = {
 
   cancelRide: asyncHandler(async (req: Request, res: Response) => {
     const trip = await prisma.trip.findFirst({
-      where: { id: req.params.tripId, customerId: req.user!.customerId! },
+      where: { id: String(req.params.tripId), customerId: req.user!.customerId! },
     });
     if (!trip) throw new ApiError(404, 'Trip not found.');
     const updated = await prisma.trip.update({

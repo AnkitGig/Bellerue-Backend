@@ -9,7 +9,7 @@ export const operatorController = {
   }),
 
   getById: asyncHandler(async (req: Request, res: Response) => {
-    const id = req.params.id || req.user!.operatorId!;
+    const id = req.params.id ? String(req.params.id) : req.user!.operatorId!;
     const data = await operatorService.getById(id);
     res.json({ success: true, data });
   }),
@@ -25,7 +25,7 @@ export const operatorController = {
   }),
 
   setStatus: asyncHandler(async (req: Request, res: Response) => {
-    const data = await operatorService.setStatus(req.params.id, req.body.status, req.body.reason);
+    const data = await operatorService.setStatus(String(req.params.id), req.body.status, req.body.reason);
     res.json({ success: true, data });
   }),
 };

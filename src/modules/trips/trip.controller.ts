@@ -33,7 +33,7 @@ export const tripController = {
           : u.role === 'DRIVER'
             ? { driverId: u.driverId! }
             : { customerId: u.customerId! };
-    const data = await tripService.getById(req.params.id, scope);
+    const data = await tripService.getById(String(req.params.id), scope);
     res.json({ success: true, data });
   }),
 };

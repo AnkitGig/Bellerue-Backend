@@ -15,7 +15,7 @@ export const membershipController = {
 
   setStatus: asyncHandler(async (req: Request, res: Response) => {
     const data = await membershipService.setStatus(
-      req.params.id,
+      String(req.params.id),
       req.user!.operatorId!,
       req.body.status,
       req.body.reason

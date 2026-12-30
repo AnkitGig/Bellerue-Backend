@@ -14,12 +14,12 @@ export const assignmentController = {
   }),
 
   endToday: asyncHandler(async (req: Request, res: Response) => {
-    const data = await assignmentService.endToday(req.params.id, req.user!.operatorId!);
+    const data = await assignmentService.endToday(String(req.params.id), req.user!.operatorId!);
     res.json({ success: true, data });
   }),
 
   cancel: asyncHandler(async (req: Request, res: Response) => {
-    const data = await assignmentService.cancel(req.params.id, req.user!.operatorId!);
+    const data = await assignmentService.cancel(String(req.params.id), req.user!.operatorId!);
     res.json({ success: true, data });
   }),
 };

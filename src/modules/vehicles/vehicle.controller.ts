@@ -15,7 +15,7 @@ export const vehicleController = {
 
   getById: asyncHandler(async (req: Request, res: Response) => {
     const scoped = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.operatorId!;
-    const data = await vehicleService.getById(req.params.id, scoped);
+    const data = await vehicleService.getById(String(req.params.id), scoped);
     res.json({ success: true, data });
   }),
 
@@ -25,12 +25,12 @@ export const vehicleController = {
   }),
 
   setStatus: asyncHandler(async (req: Request, res: Response) => {
-    const data = await vehicleService.setStatus(req.params.id, req.body.status, req.body.reason);
+    const data = await vehicleService.setStatus(String(req.params.id), req.body.status, req.body.reason);
     res.json({ success: true, data });
   }),
 
   remove: asyncHandler(async (req: Request, res: Response) => {
-    const data = await vehicleService.remove(req.params.id, req.user!.operatorId!);
+    const data = await vehicleService.remove(String(req.params.id), req.user!.operatorId!);
     res.json({ success: true, data });
   }),
 };

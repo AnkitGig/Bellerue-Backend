@@ -37,7 +37,7 @@ export const driverAppController = {
 
   acceptRide: asyncHandler(async (req: Request, res: Response) => {
     const driverId = req.user!.driverId!;
-    const trip = await prisma.trip.findUnique({ where: { id: req.params.tripId } });
+    const trip = await prisma.trip.findUnique({ where: { id: String(req.params.tripId) } });
     if (!trip || trip.status !== 'REQUESTED') {
       throw new ApiError(409, 'Ride is no longer available.');
     }
@@ -59,7 +59,7 @@ export const driverAppController = {
   updateRideStatus: (status: 'ARRIVED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED') =>
     asyncHandler(async (req: Request, res: Response) => {
       const driverId = req.user!.driverId!;
-      const trip = await prisma.trip.findFirst({ where: { id: req.params.tripId, driverId } });
+      const trip = await prisma.trip.findFirst({ where: { id: String(req.params.tripId), driverId } });
       if (!trip) throw new ApiError(404, 'Trip not found.');
 
       let extra: Record<string, unknown> = {};

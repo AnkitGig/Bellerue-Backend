@@ -15,7 +15,7 @@ export const vehicleCategoryController = {
   }),
 
   getById: asyncHandler(async (req: Request, res: Response) => {
-    const data = await vehicleCategoryService.getById(req.params.id);
+    const data = await vehicleCategoryService.getById(String(req.params.id));
     res.json({ success: true, data });
   }),
 
@@ -29,12 +29,12 @@ export const vehicleCategoryController = {
   update: asyncHandler(async (req: Request, res: Response) => {
     const parsed = updateVehicleCategorySchema.parse(req.body);
     const imageUrl = req.file ? `/uploads/${req.file.filename}` : undefined;
-    const data = await vehicleCategoryService.update(req.params.id, parsed, imageUrl);
+    const data = await vehicleCategoryService.update(String(req.params.id), parsed, imageUrl);
     res.json({ success: true, data });
   }),
 
   remove: asyncHandler(async (req: Request, res: Response) => {
-    const data = await vehicleCategoryService.remove(req.params.id);
+    const data = await vehicleCategoryService.remove(String(req.params.id));
     res.json({ success: true, data });
   }),
 };

@@ -10,7 +10,7 @@ export const driverController = {
 
   getById: asyncHandler(async (req: Request, res: Response) => {
     const scoped = req.user!.role === 'SUPER_ADMIN' ? undefined : req.user!.operatorId!;
-    const data = await driverService.getById(req.params.id, scoped);
+    const data = await driverService.getById(String(req.params.id), scoped);
     res.json({ success: true, data });
   }),
 };

@@ -24,7 +24,7 @@ export const documentController = {
 
   setStatus: asyncHandler(async (req: Request, res: Response) => {
     const doc = await prisma.companyDocument.update({
-      where: { id: req.params.id },
+      where: { id: String(req.params.id) },
       data: { status: req.body.status, reason: req.body.reason ?? null },
     });
     res.json({ success: true, data: doc });
