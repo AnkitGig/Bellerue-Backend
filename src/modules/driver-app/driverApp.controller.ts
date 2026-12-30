@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { locationStore } from '../../config/redis';
 import { prisma } from '../../config/prisma';
 import { getIO } from '../../sockets';
+import { dispatchService } from '../dispatch/dispatch.service';
 import { ApiError } from '../../utils/ApiError';
 import { asyncHandler } from '../../utils/asyncHandler';
 
@@ -98,21 +99,72 @@ export const driverAppController = {
     });
   }),
 
-  pendingRequests: asyncHandler(async (_req: Request, res: Response) => {
+  pendingRequests: asyncHandler(async (req: Request, res: Response) => {
+    const driverId = req.user!.driverId!;
+    const activeOffers = dispatchService.getActiveOfferForDriver(driverId);
+
+    if (activeOffers.length > 0) {
+      const trips = await prisma.trip.findMany({
+        where: { id: { in: activeOffers.map((o) => o.tripId) }, status: 'REQUESTED' },
+        include: {
+          category: { select: { id: true, name: true, image: true, minSeats: true, maxSeats: true } },
+          customer: { include: { user: { select: { name: true, phone: true } } } },
+        },
+      });
+      const data = trips.map((t) => {
+        const offer = activeOffers.find((o) => o.tripId === t.id);
+        return {
+          ...t,
+          round: offer?.round ?? 1,
+          distanceKm: offer?.distanceKm ?? null,
+          remainingSeconds: offer?.remainingSeconds ?? 20,
+        };
+      });
+      res.status(200).json({ success: true, statusCode: 200, data });
+      return;
+    }
+
+    // Only return REQUESTED trips that are not currently locked in another driver's dispatch round
     const trips = await prisma.trip.findMany({
       where: { status: 'REQUESTED' },
       orderBy: { createdAt: 'desc' },
       take: 20,
+      include: {
+        category: { select: { id: true, name: true, image: true, minSeats: true, maxSeats: true } },
+      },
     });
-    res.json({ success: true, data: trips });
+    const available = trips.filter((t) => !dispatchService.isTripActivelyDispatched(t.id));
+    res.status(200).json({ success: true, statusCode: 200, data: available });
+  }),
+
+  rejectRide: asyncHandler(async (req: Request, res: Response) => {
+    const driverId = req.user!.driverId!;
+    const tripId = String(req.params.tripId);
+    const result = await dispatchService.rejectCurrentDriver(tripId, driverId);
+    if (!result.advanced) {
+      throw new ApiError(409, result.reason || 'Unable to reject this ride request.');
+    }
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'Ride rejected. Dispatching to next nearest driver.',
+      data: result,
+    });
   }),
 
   acceptRide: asyncHandler(async (req: Request, res: Response) => {
     const driverId = req.user!.driverId!;
-    const trip = await prisma.trip.findUnique({ where: { id: String(req.params.tripId) } });
+    const trip = await prisma.trip.findUnique({
+      where: { id: String(req.params.tripId) },
+      include: { customer: { select: { userId: true } } },
+    });
     if (!trip || trip.status !== 'REQUESTED') {
       throw new ApiError(409, 'Ride is no longer available.');
     }
+
+    // Stop dispatch timer immediately so no other driver receives this ride
+    dispatchService.stopDispatch(trip.id);
+
     const activeAssignment = await prisma.assignment.findFirst({
       where: { driverId, start: { lte: new Date() }, OR: [{ end: null }, { end: { gt: new Date() } }] },
     });
@@ -124,8 +176,27 @@ export const driverAppController = {
         vehicleId: activeAssignment?.vehicleId ?? trip.vehicleId,
         status: 'ACCEPTED',
       },
+      include: {
+        category: { select: { id: true, name: true, image: true, minSeats: true, maxSeats: true } },
+        driver: { include: { user: { select: { name: true, phone: true, avatar: true } } } },
+        vehicle: true,
+      },
     });
-    res.json({ success: true, data: updated });
+
+    const io = getIO();
+    if (io) {
+      if (trip.customer?.userId) {
+        io.to(`user:${trip.customer.userId}`).emit('ride:accepted', updated);
+      }
+      io.to(`trip:${trip.id}`).emit('ride:accepted', updated);
+    }
+
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'Ride accepted successfully',
+      data: updated,
+    });
   }),
 
   updateRideStatus: (status: 'ARRIVED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED') =>

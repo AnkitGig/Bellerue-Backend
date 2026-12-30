@@ -722,9 +722,17 @@ export const swaggerSpec = {
     '/driver/rides/{tripId}/accept': {
       post: {
         tags: ['Driver App'],
-        summary: 'Accept ride request',
+        summary: 'Accept ride request (stops sequential dispatch & notifies customer)',
         parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { 200: { description: 'Accepted' } },
+      },
+    },
+    '/driver/rides/{tripId}/reject': {
+      post: {
+        tags: ['Driver App'],
+        summary: 'Reject ride request (immediately dispatches to next nearest driver)',
+        parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Rejected and forwarded to next nearest driver' } },
       },
     },
     '/driver/rides/{tripId}/arrived': {

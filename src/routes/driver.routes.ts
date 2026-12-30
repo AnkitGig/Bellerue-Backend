@@ -21,6 +21,7 @@ router.post('/memberships/apply', membershipController.apply);
 // Ride lifecycle
 router.get('/rides/requests', driverAppController.pendingRequests);
 router.post('/rides/:tripId/accept', driverAppController.acceptRide);
+router.post('/rides/:tripId/reject', driverAppController.rejectRide);
 router.post('/rides/:tripId/arrived', driverAppController.updateRideStatus('ARRIVED'));
 router.post('/rides/:tripId/start', driverAppController.updateRideStatus('IN_PROGRESS'));
 router.post('/rides/:tripId/complete', driverAppController.updateRideStatus('COMPLETED'));

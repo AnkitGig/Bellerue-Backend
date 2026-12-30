@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { locationStore } from '../../config/redis';
 import { prisma } from '../../config/prisma';
+import { dispatchService } from '../dispatch/dispatch.service';
 import { ApiError } from '../../utils/ApiError';
 import { asyncHandler } from '../../utils/asyncHandler';
 
@@ -254,11 +255,23 @@ export const bookingController = {
       },
     });
 
+    const dispatch = await dispatchService.startDispatch({
+      id: trip.id,
+      code: trip.code,
+      pickupLat: trip.pickupLat,
+      pickupLng: trip.pickupLng,
+      categoryId: trip.categoryId,
+      customerId: trip.customerId,
+    });
+
     res.status(201).json({
       success: true,
       statusCode: 201,
       message: 'Ride requested successfully',
-      data: trip,
+      data: {
+        ...trip,
+        dispatch,
+      },
     });
   }),
 
@@ -291,6 +304,7 @@ export const bookingController = {
     if (trip.status === 'CANCELLED') {
       throw new ApiError(409, 'Ride is already cancelled.');
     }
+    dispatchService.stopDispatch(trip.id);
     const updated = await prisma.trip.update({
       where: { id: trip.id },
       data: { status: 'CANCELLED', cancelReason: req.body?.reason ?? 'Cancelled by customer' },
