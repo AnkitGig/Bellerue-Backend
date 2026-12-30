@@ -22,32 +22,43 @@ export const authController = {
   registerOperator: asyncHandler(async (req: Request, res: Response) => {
     const files = (req.files as Record<string, Express.Multer.File[]> | undefined) ?? {};
     const result = await authService.registerOperator(req.body, files);
-    res.status(201).json({ success: true, data: result });
+    res.status(201).json({ success: true, statusCode: 201, message: 'Operator application submitted', data: result });
   }),
 
   registerDriver: asyncHandler(async (req: Request, res: Response) => {
     const files = (req.files as Record<string, Express.Multer.File[]> | undefined) ?? {};
     const result = await authService.registerDriver(req.body, files);
-    res.status(201).json({ success: true, data: result });
+    res.status(201).json({ success: true, statusCode: 201, message: 'Driver application submitted', data: result });
   }),
 
   login: asyncHandler(async (req: Request, res: Response) => {
     const result = await authService.login(req.body.email, req.body.password);
-    res.json({ success: true, data: result });
+    res.status(200).json({ success: true, statusCode: 200, message: 'Login successful', data: result });
   }),
 
   register: asyncHandler(async (req: Request, res: Response) => {
     const result = await authService.register(req.body);
-    res.status(201).json({ success: true, data: result });
+    res.status(201).json({ success: true, statusCode: 201, message: 'Account created successfully', data: result });
   }),
 
   refresh: asyncHandler(async (req: Request, res: Response) => {
     const result = await authService.refresh(req.body.refreshToken);
-    res.json({ success: true, data: result });
+    res.status(200).json({ success: true, statusCode: 200, data: result });
   }),
 
   me: asyncHandler(async (req: Request, res: Response) => {
     const user = await authService.me(req.user!.id);
-    res.json({ success: true, data: user });
+    res.status(200).json({ success: true, statusCode: 200, data: user });
+  }),
+
+  updateProfile: asyncHandler(async (req: Request, res: Response) => {
+    const avatarUrl = req.file ? `/uploads/${req.file.filename}` : undefined;
+    const user = await authService.updateProfile(req.user!.id, req.body, avatarUrl);
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'Profile updated successfully',
+      data: user,
+    });
   }),
 };

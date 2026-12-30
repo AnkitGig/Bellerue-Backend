@@ -12,7 +12,7 @@ export const swaggerSpec = {
       description: 'Production Server',
     },
     {
-      url: 'http://localhost:5000/api/v1',
+      url: 'http://localhost:5008/api/v1',
       description: 'Local Development Server',
     },
   ],
@@ -173,7 +173,7 @@ export const swaggerSpec = {
     '/auth/register': {
       post: {
         tags: ['Auth'],
-        summary: 'Register Driver or Customer',
+        summary: 'Register Customer or Driver',
         security: [],
         requestBody: {
           required: true,
@@ -181,19 +181,22 @@ export const swaggerSpec = {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['name', 'email', 'password'],
+                required: ['firstName', 'email', 'password'],
                 properties: {
-                  name: { type: 'string', example: 'Thomas Peeters' },
-                  email: { type: 'string', example: 'thomas@example.be' },
-                  phone: { type: 'string', example: '+32 470 12 34 56' },
+                  firstName: { type: 'string', example: 'Thomas' },
+                  lastName: { type: 'string', example: 'Peeters' },
+                  email: { type: 'string', example: 'you@example.com' },
+                  phone: { type: 'string', example: '+32 470 12 34 56', description: 'Optional' },
                   password: { type: 'string', example: 'secret123' },
+                  companyName: { type: 'string', example: 'Acme BV', description: 'Optional (for invoicing)' },
+                  vatNumber: { type: 'string', example: 'BE0123456789', description: 'Optional (for invoicing)' },
                   role: { type: 'string', enum: ['CUSTOMER', 'DRIVER'], default: 'CUSTOMER' },
                 },
               },
             },
           },
         },
-        responses: { 201: { description: 'Account created' } },
+        responses: { 201: { description: 'Account created (returns user object, without tokens)' } },
       },
     },
     '/auth/refresh': {
@@ -221,6 +224,33 @@ export const swaggerSpec = {
         tags: ['Auth'],
         summary: 'Get logged-in user profile',
         responses: { 200: { description: 'Current user' } },
+      },
+    },
+    '/auth/profile': {
+      patch: {
+        tags: ['Auth'],
+        summary: 'Update logged-in user profile (supports avatar upload)',
+        requestBody: {
+          required: false,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string', example: 'Jay' },
+                  email: { type: 'string', example: 'jay@gmail.com' },
+                  phone: { type: 'string', example: '+32 470 12 34 56' },
+                  gender: { type: 'string', enum: ['Female', 'Male', 'Other'] },
+                  companyName: { type: 'string', example: 'Bellerue SPRL' },
+                  companyAddress: { type: 'string', example: 'Avenue Louise 149, 1050 Bruxelles' },
+                  vatNumber: { type: 'string', example: 'BE0123456789' },
+                  avatar: { type: 'string', format: 'binary', description: 'Profile photo (PNG/JPG)' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Profile updated successfully' } },
       },
     },
 
@@ -722,6 +752,67 @@ export const swaggerSpec = {
     },
     '/customer/trips': {
       get: { tags: ['Customer App'], summary: 'Customer ride history', responses: { 200: { description: 'Trips' } } },
+    },
+    '/customer/addresses': {
+      get: {
+        tags: ['Customer App'],
+        summary: 'Get customer saved places/addresses',
+        responses: { 200: { description: 'List of saved addresses' } },
+      },
+      post: {
+        tags: ['Customer App'],
+        summary: 'Add a new saved place/address',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['label', 'address'],
+                properties: {
+                  category: { type: 'string', enum: ['Home', 'Work', 'Airport', 'Other'], default: 'Other' },
+                  label: { type: 'string', example: 'Home' },
+                  address: { type: 'string', example: 'Rue Neuve 12, 1000 Bruxelles' },
+                  lat: { type: 'number', example: 50.8503, description: 'Optional' },
+                  lng: { type: 'number', example: 4.3517, description: 'Optional' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Saved address added successfully' } },
+      },
+    },
+    '/customer/addresses/{id}': {
+      patch: {
+        tags: ['Customer App'],
+        summary: 'Update a saved place/address',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  category: { type: 'string', enum: ['Home', 'Work', 'Airport', 'Other'] },
+                  label: { type: 'string', example: 'Home' },
+                  address: { type: 'string', example: 'Rue Neuve 12, 1000 Bruxelles' },
+                  lat: { type: 'number', example: 50.8503 },
+                  lng: { type: 'number', example: 4.3517 },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Saved address updated successfully' } },
+      },
+      delete: {
+        tags: ['Customer App'],
+        summary: 'Delete a saved place/address',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Saved address deleted successfully' } },
+      },
     },
   },
 };

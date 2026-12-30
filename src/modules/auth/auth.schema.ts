@@ -5,13 +5,22 @@ export const loginSchema = z.object({
   password: z.string().min(6),
 });
 
-export const registerSchema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-  phone: z.string().optional(),
-  password: z.string().min(6),
-  role: z.enum(['DRIVER', 'CUSTOMER']).default('CUSTOMER'),
-});
+export const registerSchema = z
+  .object({
+    firstName: z.string().trim().min(1).max(80).optional(),
+    lastName: z.string().trim().max(80).optional(),
+    name: z.string().trim().min(2).max(160).optional(),
+    email: z.string().trim().email('Valid email is required'),
+    phone: z.string().trim().optional(),
+    password: z.string().min(6, 'Password must be at least 6 characters'),
+    companyName: z.string().trim().max(150).optional(),
+    vatNumber: z.string().trim().max(60).optional(),
+    role: z.enum(['DRIVER', 'CUSTOMER']).default('CUSTOMER'),
+  })
+  .refine((d) => Boolean(d.firstName || d.name), {
+    message: 'First name (or full name) is required',
+    path: ['firstName'],
+  });
 
 const parseJsonOrValue = (val: unknown) => {
   if (typeof val === 'string') {
@@ -90,4 +99,14 @@ export const driverRegisterSchema = z.object({
 
 export const refreshSchema = z.object({
   refreshToken: z.string().min(10),
+});
+
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(2, 'Full name is required').max(160).optional(),
+  email: z.string().trim().email('Valid email is required').optional(),
+  phone: z.string().trim().max(30).optional().nullable(),
+  gender: z.enum(['Female', 'Male', 'Other']).optional().nullable(),
+  companyName: z.string().trim().max(150).optional().nullable(),
+  companyAddress: z.string().trim().max(250).optional().nullable(),
+  vatNumber: z.string().trim().max(60).optional().nullable(),
 });

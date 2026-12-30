@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { authMiddleware } from '../../middlewares/auth.middleware';
-import { uploadDriverRegistrationDocs, uploadOperatorRegistrationDocs } from '../../middlewares/upload.middleware';
+import {
+  uploadAvatar,
+  uploadDriverRegistrationDocs,
+  uploadOperatorRegistrationDocs,
+} from '../../middlewares/upload.middleware';
 import { validateBody } from '../../middlewares/validate.middleware';
 import { authController } from './auth.controller';
 import {
@@ -9,6 +13,7 @@ import {
   operatorRegisterSchema,
   refreshSchema,
   registerSchema,
+  updateProfileSchema,
 } from './auth.schema';
 
 const router = Router();
@@ -33,5 +38,12 @@ router.post('/login', validateBody(loginSchema), authController.login);
 router.post('/register', validateBody(registerSchema), authController.register);
 router.post('/refresh', validateBody(refreshSchema), authController.refresh);
 router.get('/me', authMiddleware, authController.me);
+router.patch(
+  '/profile',
+  authMiddleware,
+  uploadAvatar,
+  validateBody(updateProfileSchema),
+  authController.updateProfile
+);
 
 export default router;

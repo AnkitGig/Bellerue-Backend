@@ -51,6 +51,8 @@ model User {
   phone        String?  @unique
   passwordHash String
   name         String
+  avatar       String?
+  gender       String?
   role         Role
   language     String   @default("en")
   isActive     Boolean  @default(true)
@@ -123,12 +125,17 @@ model Driver {
 }
 
 model Customer {
-  id        String   @id @default(cuid())
-  userId    String   @unique
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ratingAvg Float    @default(5)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName   String?
+  lastName    String?
+  companyName    String?
+  companyAddress String?
+  vatNumber      String?
+  ratingAvg   Float    @default(5)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   addresses SavedAddress[]
   trips     Trip[]
@@ -139,10 +146,11 @@ model SavedAddress {
   id         String   @id @default(cuid())
   customerId String
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  category   String   @default("Other")
   label      String
   address    String
-  lat        Float
-  lng        Float
+  lat        Float?
+  lng        Float?
   createdAt  DateTime @default(now())
 }
 

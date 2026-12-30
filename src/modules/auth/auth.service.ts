@@ -390,21 +390,53 @@ export const authService = {
     };
   },
 
-  async register(data: { name: string; email: string; phone?: string; password: string; role: 'DRIVER' | 'CUSTOMER' }) {
+  async register(data: {
+    firstName?: string;
+    lastName?: string;
+    name?: string;
+    email: string;
+    phone?: string;
+    password: string;
+    companyName?: string;
+    vatNumber?: string;
+    role: 'DRIVER' | 'CUSTOMER';
+  }) {
     const email = data.email.toLowerCase().trim();
     const exists = await prisma.user.findUnique({ where: { email } });
     if (exists) throw new ApiError(409, 'Email is already registered.');
 
+    const cleanPhone = data.phone?.trim() || null;
+    if (cleanPhone) {
+      const phoneExists = await prisma.user.findUnique({ where: { phone: cleanPhone } });
+      if (phoneExists) throw new ApiError(409, 'Phone number is already registered.');
+    }
+
+    const firstName = data.firstName?.trim() || data.name?.trim().split(/\s+/)[0] || '';
+    const lastName =
+      data.lastName?.trim() ??
+      (data.firstName ? '' : data.name?.trim().split(/\s+/).slice(1).join(' ') || '');
+    const fullName = data.name?.trim() || `${firstName} ${lastName}`.trim();
+
     const passwordHash = await bcrypt.hash(data.password, 10);
     const user = await prisma.user.create({
       data: {
-        name: data.name,
+        name: fullName,
         email,
-        phone: data.phone,
+        phone: cleanPhone,
         passwordHash,
         role: data.role,
         driver: data.role === 'DRIVER' ? { create: {} } : undefined,
-        customer: data.role === 'CUSTOMER' ? { create: {} } : undefined,
+        customer:
+          data.role === 'CUSTOMER'
+            ? {
+                create: {
+                  firstName: firstName || null,
+                  lastName: lastName || null,
+                  companyName: data.companyName?.trim() || null,
+                  vatNumber: data.vatNumber?.trim() || null,
+                },
+              }
+            : undefined,
       },
       include: { driver: true, customer: true },
     });
@@ -414,13 +446,16 @@ export const authService = {
       user: {
         id: user.id,
         name: user.name,
+        firstName: user.customer?.firstName ?? firstName,
+        lastName: user.customer?.lastName ?? lastName,
         email: user.email,
+        phone: user.phone,
+        companyName: user.customer?.companyName ?? null,
+        vatNumber: user.customer?.vatNumber ?? null,
         role: user.role,
         driverId: payload.driverId,
         customerId: payload.customerId,
       },
-      accessToken: signAccessToken(payload),
-      refreshToken: signRefreshToken(payload),
     };
   },
 
@@ -450,15 +485,89 @@ export const authService = {
         name: true,
         email: true,
         phone: true,
+        avatar: true,
+        gender: true,
         role: true,
         language: true,
         operatorId: true,
         operator: { select: { id: true, code: true, name: true, status: true, plan: true } },
         driver: { select: { id: true, isOnline: true, licenceExpiry: true, ratingAvg: true } },
-        customer: { select: { id: true, ratingAvg: true } },
+        customer: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            companyName: true,
+            companyAddress: true,
+            vatNumber: true,
+            ratingAvg: true,
+          },
+        },
       },
     });
     if (!user) throw new ApiError(404, 'User not found.');
     return user;
+  },
+
+  async updateProfile(
+    userId: string,
+    data: {
+      name?: string;
+      email?: string;
+      phone?: string | null;
+      gender?: string | null;
+      companyName?: string | null;
+      companyAddress?: string | null;
+      vatNumber?: string | null;
+    },
+    avatarUrl?: string
+  ) {
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { customer: true },
+    });
+    if (!existing) throw new ApiError(404, 'User not found.');
+
+    const nextEmail = data.email ? data.email.toLowerCase().trim() : undefined;
+    if (nextEmail && nextEmail !== existing.email) {
+      const emailTaken = await prisma.user.findUnique({ where: { email: nextEmail } });
+      if (emailTaken) throw new ApiError(409, 'Email is already registered.');
+    }
+
+    const nextPhone = data.phone === undefined ? undefined : data.phone?.trim() || null;
+    if (nextPhone && nextPhone !== existing.phone) {
+      const phoneTaken = await prisma.user.findUnique({ where: { phone: nextPhone } });
+      if (phoneTaken) throw new ApiError(409, 'Phone number is already registered.');
+    }
+
+    const userUpdate: Record<string, unknown> = {};
+    if (data.name !== undefined) userUpdate.name = data.name.trim();
+    if (nextEmail !== undefined) userUpdate.email = nextEmail;
+    if (nextPhone !== undefined) userUpdate.phone = nextPhone;
+    if (data.gender !== undefined) userUpdate.gender = data.gender || null;
+    if (avatarUrl) userUpdate.avatar = avatarUrl;
+
+    await prisma.user.update({ where: { id: userId }, data: userUpdate as any });
+
+    if (existing.customer) {
+      const customerUpdate: Record<string, unknown> = {};
+      if (data.name !== undefined) {
+        const parts = data.name.trim().split(/\s+/);
+        customerUpdate.firstName = parts[0] || null;
+        customerUpdate.lastName = parts.slice(1).join(' ') || null;
+      }
+      if (data.companyName !== undefined) customerUpdate.companyName = data.companyName?.trim() || null;
+      if (data.companyAddress !== undefined) customerUpdate.companyAddress = data.companyAddress?.trim() || null;
+      if (data.vatNumber !== undefined) customerUpdate.vatNumber = data.vatNumber?.trim() || null;
+
+      if (Object.keys(customerUpdate).length > 0) {
+        await prisma.customer.update({
+          where: { id: existing.customer.id },
+          data: customerUpdate as any,
+        });
+      }
+    }
+
+    return this.me(userId);
   },
 };
