@@ -769,19 +769,26 @@ export const swaggerSpec = {
     '/customer/booking/estimate': {
       post: {
         tags: ['Customer App'],
-        summary: 'Estimate ride fare',
+        summary: 'Estimate ride fare for all active vehicle categories',
         requestBody: {
           required: true,
           content: {
             'application/json': {
               schema: {
                 type: 'object',
-                properties: { km: { type: 'number', example: 12.5 } },
+                properties: {
+                  km: { type: 'number', example: 5.2, description: 'Optional if coordinates provided' },
+                  durationMinutes: { type: 'number', example: 12, description: 'Optional: auto-estimated from km if omitted' },
+                  pickupLat: { type: 'number', example: 50.8357 },
+                  pickupLng: { type: 'number', example: 4.3366 },
+                  destLat: { type: 'number', example: 50.8503 },
+                  destLng: { type: 'number', example: 4.3517 },
+                },
               },
             },
           },
         },
-        responses: { 200: { description: 'Fare estimate' } },
+        responses: { 200: { description: 'Fare estimates for all active categories' } },
       },
     },
     '/customer/booking/nearby-drivers': {
