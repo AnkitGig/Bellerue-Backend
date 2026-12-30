@@ -253,6 +253,74 @@ export const swaggerSpec = {
         responses: { 200: { description: 'Profile updated successfully' } },
       },
     },
+    '/auth/change-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Change password (logged-in user)',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['currentPassword', 'newPassword'],
+                properties: {
+                  currentPassword: { type: 'string', example: 'oldpass123' },
+                  newPassword: { type: 'string', example: 'newpass123' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Password changed successfully' } },
+      },
+    },
+    '/auth/forgot-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Request password reset OTP (currently static OTP: 0000)',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email'],
+                properties: {
+                  email: { type: 'string', example: 'jay@gmail.com' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'OTP sent to email (static: 0000)' } },
+      },
+    },
+    '/auth/reset-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Reset password using OTP (static: 0000)',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'otp', 'newPassword'],
+                properties: {
+                  email: { type: 'string', example: 'jay@gmail.com' },
+                  otp: { type: 'string', example: '0000' },
+                  newPassword: { type: 'string', example: 'newpass123' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Password reset successfully' } },
+      },
+    },
 
     // ADMIN
     '/admin/operators': {

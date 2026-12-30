@@ -570,4 +570,58 @@ export const authService = {
 
     return this.me(userId);
   },
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new ApiError(404, 'User not found.');
+
+    const match = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!match) throw new ApiError(400, 'Current password is incorrect.');
+
+    if (currentPassword === newPassword) {
+      throw new ApiError(400, 'New password must be different from current password.');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+    return { updated: true };
+  },
+
+  async forgotPassword(email: string) {
+    const cleanEmail = email.toLowerCase().trim();
+    const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (!user) throw new ApiError(404, 'No account found with this email.');
+
+    // Static OTP until email provider (SMTP/Resend/etc.) is configured
+    const otp = '0000';
+    const resetOtpExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { resetOtp: otp, resetOtpExpiry },
+    });
+
+    return { email: cleanEmail, expiresInMinutes: 15 };
+  },
+
+  async resetPassword(email: string, otp: string, newPassword: string) {
+    const cleanEmail = email.toLowerCase().trim();
+    const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (!user) throw new ApiError(404, 'No account found with this email.');
+
+    if (!user.resetOtp || user.resetOtp !== otp.trim()) {
+      throw new ApiError(400, 'Invalid OTP.');
+    }
+    if (!user.resetOtpExpiry || user.resetOtpExpiry < new Date()) {
+      throw new ApiError(400, 'OTP has expired. Please request a new one.');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash, resetOtp: null, resetOtpExpiry: null },
+    });
+
+    return { reset: true };
+  },
 };

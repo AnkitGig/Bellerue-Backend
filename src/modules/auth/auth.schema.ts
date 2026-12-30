@@ -110,3 +110,18 @@ export const updateProfileSchema = z.object({
   companyAddress: z.string().trim().max(250).optional().nullable(),
   vatNumber: z.string().trim().max(60).optional().nullable(),
 });
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(6, 'Current password is required'),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Valid email is required'),
+});
+
+export const resetPasswordSchema = z.object({
+  email: z.string().trim().email('Valid email is required'),
+  otp: z.string().trim().length(4, 'OTP must be 4 digits'),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+});

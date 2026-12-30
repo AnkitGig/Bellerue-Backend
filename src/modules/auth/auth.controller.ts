@@ -61,4 +61,42 @@ export const authController = {
       data: user,
     });
   }),
+
+  changePassword: asyncHandler(async (req: Request, res: Response) => {
+    const data = await authService.changePassword(
+      req.user!.id,
+      req.body.currentPassword,
+      req.body.newPassword
+    );
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'Password changed successfully',
+      data,
+    });
+  }),
+
+  forgotPassword: asyncHandler(async (req: Request, res: Response) => {
+    const data = await authService.forgotPassword(req.body.email);
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'OTP sent to your email successfully',
+      data,
+    });
+  }),
+
+  resetPassword: asyncHandler(async (req: Request, res: Response) => {
+    const data = await authService.resetPassword(
+      req.body.email,
+      req.body.otp,
+      req.body.newPassword
+    );
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'Password reset successfully',
+      data,
+    });
+  }),
 };

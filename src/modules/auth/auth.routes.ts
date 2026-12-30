@@ -8,11 +8,14 @@ import {
 import { validateBody } from '../../middlewares/validate.middleware';
 import { authController } from './auth.controller';
 import {
+  changePasswordSchema,
   driverRegisterSchema,
+  forgotPasswordSchema,
   loginSchema,
   operatorRegisterSchema,
   refreshSchema,
   registerSchema,
+  resetPasswordSchema,
   updateProfileSchema,
 } from './auth.schema';
 
@@ -44,6 +47,22 @@ router.patch(
   uploadAvatar,
   validateBody(updateProfileSchema),
   authController.updateProfile
+);
+router.post(
+  '/change-password',
+  authMiddleware,
+  validateBody(changePasswordSchema),
+  authController.changePassword
+);
+router.post(
+  '/forgot-password',
+  validateBody(forgotPasswordSchema),
+  authController.forgotPassword
+);
+router.post(
+  '/reset-password',
+  validateBody(resetPasswordSchema),
+  authController.resetPassword
 );
 
 export default router;

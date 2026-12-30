@@ -49,8 +49,10 @@ model User {
   id           String   @id @default(cuid())
   email        String   @unique
   phone        String?  @unique
-  passwordHash String
-  name         String
+  passwordHash   String
+  resetOtp       String?
+  resetOtpExpiry DateTime?
+  name           String
   avatar       String?
   gender       String?
   role         Role
