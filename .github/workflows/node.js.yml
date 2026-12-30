@@ -1,0 +1,81 @@
+name: Bellerue Backend CI/CD (AWS EC2)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify:
+    name: Validate, Generate & Build
+    runs-on: ubuntu-latest
+
+    env:
+      # Safe placeholder used only for Prisma schema validation & client generation during CI
+      DATABASE_URL: postgresql://user:pass@localhost:5432/bellerue?schema=public
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate
+
+      - name: TypeScript build check
+        run: npm run build
+
+  deploy:
+    name: Deploy to AWS EC2
+    needs: build-and-verify
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Deploy via SSH to EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: ${{ secrets.EC2_PORT || 22 }}
+          script_stop: true
+          script: |
+            set -e
+            export PATH=$PATH:/usr/local/bin:~/.nvm/versions/node/$(ls ~/.nvm/versions/node 2>/dev/null | tail -n 1)/bin
+
+            cd "${{ secrets.EC2_APP_DIR }}"
+
+            git fetch origin main
+            git reset --hard origin/main
+
+            npm ci
+            npm run prisma:generate
+            npx prisma db push
+            npm run build
+
+            if pm2 describe bellerue-backend > /dev/null 2>&1; then
+              pm2 reload bellerue-backend --update-env
+            else
+              pm2 start dist/server.js --name bellerue-backend
+            fi
+
+            pm2 save
+            echo "Bellerue backend deployed successfully on EC2."
