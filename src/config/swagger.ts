@@ -691,6 +691,13 @@ export const swaggerSpec = {
     },
 
     // CUSTOMER APP
+    '/customer/services': {
+      get: {
+        tags: ['Customer App'],
+        summary: 'Get active services (vehicle categories) for customer dashboard',
+        responses: { 200: { description: 'Active services list with pricing, seats & images' } },
+      },
+    },
     '/customer/booking/estimate': {
       post: {
         tags: ['Customer App'],

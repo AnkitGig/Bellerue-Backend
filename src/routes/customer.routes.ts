@@ -10,9 +10,13 @@ import {
   updateSavedAddressSchema,
 } from '../modules/saved-addresses/savedAddress.schema';
 import { tripController } from '../modules/trips/trip.controller';
+import { vehicleCategoryController } from '../modules/vehicle-categories/vehicleCategory.controller';
 
 const router = Router();
 router.use(authMiddleware, requireRole('CUSTOMER'));
+
+// Services (active vehicle categories for Customer dashboard)
+router.get('/services', vehicleCategoryController.listPublic);
 
 // Booking & Dispatch
 router.post('/booking/estimate', bookingController.estimate);

@@ -6,12 +6,22 @@ import { vehicleCategoryService } from './vehicleCategory.service';
 export const vehicleCategoryController = {
   listPublic: asyncHandler(async (_req: Request, res: Response) => {
     const data = await vehicleCategoryService.list(true);
-    res.json({ success: true, data });
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'Services fetched successfully',
+      data,
+    });
   }),
 
   listAdmin: asyncHandler(async (_req: Request, res: Response) => {
     const data = await vehicleCategoryService.list(false);
-    res.json({ success: true, data });
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'Vehicle categories fetched successfully',
+      data,
+    });
   }),
 
   getById: asyncHandler(async (req: Request, res: Response) => {
