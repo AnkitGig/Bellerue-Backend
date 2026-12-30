@@ -1,0 +1,107 @@
+name: Bellerue Backend CI/CD
+
+on:
+  push:
+    branches: ['main', 'develop']
+
+jobs:
+  # -------------------------------------------------------------
+  #  Check Backend (Prisma generate & TypeScript compilation)
+  # -------------------------------------------------------------
+  check-backend:
+    name: Check Backend
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://user:pass@localhost:5432/bellerue?schema=public
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate
+
+      - name: Verify build compilation
+        run: npm run build
+
+  # -------------------------------------------------------------
+  #  Deploy to Development (Using Docker on self-hosted runner)
+  # -------------------------------------------------------------
+  deploy-dev:
+    name: Deploy to Development
+    needs: check-backend
+    if: github.ref == 'refs/heads/develop'
+    runs-on: [self-hosted]
+    steps:
+      - name: Pre-checkout fix uploads permissions
+        run: |
+          if [ -d "uploads" ]; then
+            docker run --rm -v "$(pwd)/uploads:/data" alpine chmod -R 777 /data
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          clean: false
+
+      - name: Create ENV File
+        run: |
+          rm -f .env
+          printf '%s' "${{ secrets.DEV_ENV_BASE64 }}" | base64 -d | tr -d '\r' > .env
+          chmod 600 .env
+          ls -lah .env
+
+      - name: Post-checkout ensure uploads permissions
+        run: |
+          mkdir -p uploads
+          docker run --rm -v "$(pwd)/uploads:/data" alpine chmod -R 777 /data
+
+      - name: Deploy with Docker Compose
+        run: |
+          docker compose up -d --build --force-recreate --remove-orphans
+
+  # -------------------------------------------------------------
+  #  Deploy to Production (Using Docker on self-hosted runner)
+  # -------------------------------------------------------------
+  deploy-prod:
+    name: Deploy to Production
+    needs: check-backend
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted]
+    steps:
+      - name: Pre-checkout fix uploads permissions
+        run: |
+          if [ -d "uploads" ]; then
+            docker run --rm -v "$(pwd)/uploads:/data" alpine chmod -R 777 /data
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          clean: false
+
+      - name: Create ENV File
+        run: |
+          rm -f .env
+          printf '%s' "${{ secrets.PROD_ENV_BASE64 }}" | base64 -d | tr -d '\r' > .env
+          chmod 600 .env
+          ls -lah .env
+
+      - name: Post-checkout ensure uploads permissions
+        run: |
+          mkdir -p uploads
+          docker run --rm -v "$(pwd)/uploads:/data" alpine chmod -R 777 /data
+
+      - name: Deploy with Docker Compose
+        run: |
+          docker compose up -d --build --force-recreate --remove-orphans
