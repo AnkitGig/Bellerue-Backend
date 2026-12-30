@@ -801,24 +801,32 @@ export const swaggerSpec = {
     '/customer/booking/request': {
       post: {
         tags: ['Customer App'],
-        summary: 'Book a new ride',
+        summary: 'Create an instant ride booking with live category pricing',
         requestBody: {
           required: true,
           content: {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['pickup', 'destination'],
+                required: ['categoryId', 'pickup', 'destination'],
                 properties: {
+                  categoryId: { type: 'string', example: 'cmy8nlcbe0000qssrxgtf1hag' },
                   pickup: { type: 'string', example: 'Brussels Midi' },
                   destination: { type: 'string', example: 'Zaventem Airport' },
-                  km: { type: 'number', example: 17.6 },
+                  pickupLat: { type: 'number', example: 50.8357 },
+                  pickupLng: { type: 'number', example: 4.3366 },
+                  destLat: { type: 'number', example: 50.9014 },
+                  destLng: { type: 'number', example: 4.4844 },
+                  km: { type: 'number', example: 17.6, description: 'Optional if coordinates provided' },
+                  durationMinutes: { type: 'number', example: 25, description: 'Optional: auto-estimated if omitted' },
+                  paymentMethod: { type: 'string', enum: ['card', 'cash', 'wallet'], default: 'card' },
+                  notes: { type: 'string', example: 'Near Gate 3' },
                 },
               },
             },
           },
         },
-        responses: { 201: { description: 'Ride requested' } },
+        responses: { 201: { description: 'Ride requested successfully' } },
       },
     },
     '/customer/booking/active': {

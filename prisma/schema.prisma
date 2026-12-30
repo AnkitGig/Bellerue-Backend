@@ -209,6 +209,7 @@ model VehicleCategory {
   updatedAt         DateTime @updatedAt
 
   vehicles Vehicle[]
+  trips    Trip[]
 }
 
 model Membership {
@@ -247,6 +248,8 @@ model Trip {
   driver        Driver?    @relation(fields: [driverId], references: [id], onDelete: SetNull)
   vehicleId     String?
   vehicle       Vehicle?   @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  categoryId    String?
+  category      VehicleCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   customerId    String?
   customer      Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
   pickup        String
@@ -255,11 +258,14 @@ model Trip {
   pickupLng     Float?
   destLat       Float?
   destLng       Float?
-  km            Float      @default(0)
-  amount        Decimal    @default(0) @db.Decimal(10, 2)
-  driverEarning Decimal    @default(0) @db.Decimal(10, 2)
-  platformFee   Decimal    @default(0) @db.Decimal(10, 2)
-  status        TripStatus @default(REQUESTED)
+  km              Float      @default(0)
+  durationMinutes Int?
+  amount          Decimal    @default(0) @db.Decimal(10, 2)
+  driverEarning   Decimal    @default(0) @db.Decimal(10, 2)
+  platformFee     Decimal    @default(0) @db.Decimal(10, 2)
+  paymentMethod   String     @default("card")
+  notes           String?    @db.Text
+  status          TripStatus @default(REQUESTED)
   cancelReason  String?    @db.Text
   tripDate      DateTime   @default(now())
   createdAt     DateTime   @default(now())

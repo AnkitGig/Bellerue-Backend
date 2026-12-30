@@ -144,49 +144,82 @@ export const bookingController = {
     const customerId = req.user!.customerId;
     if (!customerId) throw new ApiError(403, 'Customer account required.');
 
-    if (!req.body?.pickup || !req.body?.destination) {
+    const pickup = String(req.body?.pickup ?? '').trim();
+    const destination = String(req.body?.destination ?? '').trim();
+    const categoryId = String(req.body?.categoryId ?? '').trim();
+
+    if (!pickup || !destination) {
       throw new ApiError(400, 'Pickup and destination are required.');
+    }
+    if (!categoryId) {
+      throw new ApiError(400, 'Please select a vehicle category (categoryId is required).');
+    }
+
+    // Prevent multiple simultaneous active rides
+    const existingActive = await prisma.trip.findFirst({
+      where: {
+        customerId,
+        status: { in: ['REQUESTED', 'ACCEPTED', 'ARRIVED', 'IN_PROGRESS'] },
+      },
+      select: { id: true, code: true, status: true },
+    });
+    if (existingActive) {
+      throw new ApiError(
+        409,
+        `You already have an active ride (${existingActive.code} - ${existingActive.status}). Please complete or cancel it first.`
+      );
+    }
+
+    const cat = await prisma.vehicleCategory.findFirst({
+      where: { id: categoryId, isActive: true },
+    });
+    if (!cat) {
+      throw new ApiError(404, 'Selected vehicle category not found or inactive.');
     }
 
     const { km, durationMinutes } = resolveDistanceAndDuration(req.body ?? {});
-    const categoryId = req.body?.categoryId ? String(req.body.categoryId).trim() : '';
+    const fare = calculateCategoryFare(cat, km, durationMinutes);
 
-    let amount = round2(Math.max(6, 2.5 + km * 1.8 + durationMinutes * 0.35));
-    let platformFee = 0;
-    let driverEarning = amount;
+    const toNum = (v: unknown): number | null => {
+      if (v === undefined || v === null || v === '') return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    };
 
-    if (categoryId) {
-      const cat = await prisma.vehicleCategory.findFirst({
-        where: { id: categoryId, isActive: true },
-      });
-      if (!cat) {
-        throw new ApiError(404, 'Selected vehicle category not found or inactive.');
-      }
-      const fare = calculateCategoryFare(cat, km, durationMinutes);
-      amount = fare.estimatedFare;
-      platformFee = fare.platformFee;
-      driverEarning = fare.driverEarning;
-    }
+    const allowedPayments = ['card', 'cash', 'wallet'];
+    const rawPay = String(req.body?.paymentMethod ?? 'card').toLowerCase().trim();
+    const paymentMethod = allowedPayments.includes(rawPay) ? rawPay : 'card';
 
-    const count = await prisma.trip.count();
-    const code = `TR-${2500 + count + 1}`;
+    const suffix = `${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 90 + 10)}`;
+    const code = `TR-${suffix}`;
+
     const trip = await prisma.trip.create({
       data: {
         code,
         customerId,
-        pickup: String(req.body.pickup).trim(),
-        destination: String(req.body.destination).trim(),
-        pickupLat: req.body.pickupLat ?? null,
-        pickupLng: req.body.pickupLng ?? null,
-        destLat: req.body.destLat ?? null,
-        destLng: req.body.destLng ?? null,
+        categoryId: cat.id,
+        pickup,
+        destination,
+        pickupLat: toNum(req.body?.pickupLat),
+        pickupLng: toNum(req.body?.pickupLng),
+        destLat: toNum(req.body?.destLat),
+        destLng: toNum(req.body?.destLng),
         km,
-        amount,
-        platformFee,
-        driverEarning,
+        durationMinutes,
+        amount: fare.estimatedFare,
+        platformFee: fare.platformFee,
+        driverEarning: fare.driverEarning,
+        paymentMethod,
+        notes: req.body?.notes ? String(req.body.notes).trim() : null,
         status: 'REQUESTED',
       },
+      include: {
+        category: {
+          select: { id: true, name: true, slug: true, description: true, image: true, minSeats: true, maxSeats: true },
+        },
+      },
     });
+
     res.status(201).json({
       success: true,
       statusCode: 201,
@@ -202,7 +235,13 @@ export const bookingController = {
         status: { in: ['REQUESTED', 'ACCEPTED', 'ARRIVED', 'IN_PROGRESS'] },
       },
       orderBy: { createdAt: 'desc' },
-      include: { driver: { include: { user: { select: { name: true, phone: true } } } }, vehicle: true },
+      include: {
+        category: {
+          select: { id: true, name: true, slug: true, image: true, minSeats: true, maxSeats: true },
+        },
+        driver: { include: { user: { select: { name: true, phone: true, avatar: true } } } },
+        vehicle: true,
+      },
     });
     res.status(200).json({ success: true, statusCode: 200, data: trip });
   }),
@@ -212,9 +251,15 @@ export const bookingController = {
       where: { id: String(req.params.tripId), customerId: req.user!.customerId! },
     });
     if (!trip) throw new ApiError(404, 'Trip not found.');
+    if (trip.status === 'COMPLETED') {
+      throw new ApiError(409, 'Completed ride cannot be cancelled.');
+    }
+    if (trip.status === 'CANCELLED') {
+      throw new ApiError(409, 'Ride is already cancelled.');
+    }
     const updated = await prisma.trip.update({
       where: { id: trip.id },
-      data: { status: 'CANCELLED', cancelReason: req.body.reason ?? 'Cancelled by customer' },
+      data: { status: 'CANCELLED', cancelReason: req.body?.reason ?? 'Cancelled by customer' },
     });
     res.status(200).json({
       success: true,
