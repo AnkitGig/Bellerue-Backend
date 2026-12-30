@@ -8,6 +8,10 @@ export const swaggerSpec = {
   },
   servers: [
     {
+      url: process.env.SWAGGER_BASE_URL || 'https://node.aitechnotech.in/Bellerue/api',
+      description: 'Production Server',
+    },
+    {
       url: 'http://localhost:5000/api/v1',
       description: 'Local Development Server',
     },
