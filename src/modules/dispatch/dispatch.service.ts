@@ -121,10 +121,18 @@ async function sendRound(tripId: string) {
   // All drivers rejected or timed out
   if (!candidate) {
     activeDispatches.delete(tripId);
+    await prisma.trip
+      .update({
+        where: { id: trip.id },
+        data: { status: 'CANCELLED', cancelReason: 'No drivers available' },
+      })
+      .catch(() => {});
     if (io) {
       const payload = {
         tripId: trip.id,
         code: trip.code,
+        status: 'CANCELLED',
+        cancelReason: 'No drivers available',
         message: 'No drivers available right now. Please try again.',
       };
       if (state.customerUserId) {
@@ -182,11 +190,19 @@ export const dispatchService = {
     const candidates = await getOrderedCandidates(trip.pickupLat, trip.pickupLng, trip.categoryId);
 
     if (candidates.length === 0) {
+      await prisma.trip
+        .update({
+          where: { id: trip.id },
+          data: { status: 'CANCELLED', cancelReason: 'No online drivers available' },
+        })
+        .catch(() => {});
       const io = getIO();
       if (io && customer?.userId) {
         io.to(`user:${customer.userId}`).emit('ride:no_driver_available', {
           tripId: trip.id,
           code: trip.code,
+          status: 'CANCELLED',
+          cancelReason: 'No online drivers available',
           message: 'No online drivers available right now.',
         });
       }

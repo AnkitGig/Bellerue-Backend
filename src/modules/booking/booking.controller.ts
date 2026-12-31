@@ -288,9 +288,13 @@ export const bookingController = {
     res.status(201).json({
       success: true,
       statusCode: 201,
-      message: 'Ride requested successfully',
+      message: dispatch.started
+        ? 'Ride requested successfully'
+        : 'No online drivers available right now. Please try again.',
       data: {
         ...trip,
+        status: dispatch.started ? trip.status : 'CANCELLED',
+        cancelReason: dispatch.started ? trip.cancelReason : 'No online drivers available',
         dispatch,
       },
     });
