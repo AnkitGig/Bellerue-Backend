@@ -11,7 +11,20 @@ export const notificationController = {
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    res.json({ success: true, data: notes });
+    const data = notes.map((n) => ({
+      id: n.id,
+      title: n.title,
+      message: n.text,
+      type: n.type || 'SYSTEM',
+      isRead: n.read,
+      createdAt: n.createdAt.toISOString(),
+    }));
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'Notifications fetched successfully',
+      data,
+    });
   }),
 
   markAllRead: asyncHandler(async (req: Request, res: Response) => {
@@ -21,6 +34,11 @@ export const notificationController = {
       where: { OR: [{ audience }, { userId: u.id }], read: false },
       data: { read: true },
     });
-    res.json({ success: true, message: 'All notifications marked as read' });
+    res.status(200).json({
+      success: true,
+      statusCode: 200,
+      message: 'All notifications marked as read',
+      data: { updated: true },
+    });
   }),
 };

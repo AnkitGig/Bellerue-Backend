@@ -3,6 +3,7 @@ import { locationStore } from '../../config/redis';
 import { prisma } from '../../config/prisma';
 import { getIO } from '../../sockets';
 import { dispatchService } from '../dispatch/dispatch.service';
+import { notifyUser } from '../notifications/notification.service';
 import { ApiError } from '../../utils/ApiError';
 import { asyncHandler } from '../../utils/asyncHandler';
 
@@ -183,6 +184,17 @@ export const driverAppController = {
       },
     });
 
+    if (trip.customer?.userId) {
+      const driverName = updated.driver?.user?.name ?? 'Your driver';
+      const vehicleInfo = updated.vehicle ? ` (${updated.vehicle.model} · ${updated.vehicle.plate})` : '';
+      void notifyUser({
+        userId: trip.customer.userId,
+        type: 'RIDE_ACCEPTED',
+        title: 'Driver Accepted Your Ride',
+        message: `${driverName}${vehicleInfo} is on the way.`,
+      });
+    }
+
     const io = getIO();
     if (io) {
       if (trip.customer?.userId) {
@@ -222,7 +234,43 @@ export const driverAppController = {
       const updated = await prisma.trip.update({
         where: { id: trip.id },
         data: { status, ...extra },
+        include: { customer: { select: { userId: true } } },
       });
-      res.json({ success: true, data: updated });
+
+      if (updated.customer?.userId) {
+        const meta: Record<string, { type: 'DRIVER_ARRIVED' | 'TRIP_STARTED' | 'TRIP_COMPLETED' | 'TRIP_CANCELLED'; title: string; message: string }> = {
+          ARRIVED: {
+            type: 'DRIVER_ARRIVED',
+            title: 'Driver Arrived',
+            message: `Your driver has arrived at ${trip.pickup}.`,
+          },
+          IN_PROGRESS: {
+            type: 'TRIP_STARTED',
+            title: 'Trip Started',
+            message: `Your ride to ${trip.destination} has started.`,
+          },
+          COMPLETED: {
+            type: 'TRIP_COMPLETED',
+            title: 'Trip Completed',
+            message: `Your ride ${trip.code} is completed. Total fare: €${Number(trip.amount).toFixed(2)}.`,
+          },
+          CANCELLED: {
+            type: 'TRIP_CANCELLED',
+            title: 'Ride Cancelled',
+            message: `Your ride ${trip.code} was cancelled by the driver.`,
+          },
+        };
+        const info = meta[status];
+        if (info) {
+          void notifyUser({
+            userId: updated.customer.userId,
+            type: info.type,
+            title: info.title,
+            message: info.message,
+          });
+        }
+      }
+
+      res.status(200).json({ success: true, statusCode: 200, data: updated });
     }),
 };

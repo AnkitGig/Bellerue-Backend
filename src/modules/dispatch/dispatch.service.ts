@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma';
 import { locationStore } from '../../config/redis';
 import { getIO } from '../../sockets';
+import { notifyUser } from '../notifications/notification.service';
 
 const REQUEST_TIMEOUT_SECONDS = 20;
 
@@ -127,6 +128,14 @@ async function sendRound(tripId: string) {
         data: { status: 'CANCELLED', cancelReason: 'No drivers available' },
       })
       .catch(() => {});
+    if (state.customerUserId) {
+      void notifyUser({
+        userId: state.customerUserId,
+        type: 'NO_DRIVER',
+        title: 'No Driver Available',
+        message: `No drivers were available for ride ${trip.code}. Please try again.`,
+      });
+    }
     if (io) {
       const payload = {
         tripId: trip.id,
@@ -196,6 +205,14 @@ export const dispatchService = {
           data: { status: 'CANCELLED', cancelReason: 'No online drivers available' },
         })
         .catch(() => {});
+      if (customer?.userId) {
+        void notifyUser({
+          userId: customer.userId,
+          type: 'NO_DRIVER',
+          title: 'No Driver Available',
+          message: `No online drivers are available right now for ride ${trip.code}.`,
+        });
+      }
       const io = getIO();
       if (io && customer?.userId) {
         io.to(`user:${customer.userId}`).emit('ride:no_driver_available', {

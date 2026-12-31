@@ -905,6 +905,24 @@ export const swaggerSpec = {
         responses: { 200: { description: 'Full trip details & receipt data' } },
       },
     },
+    '/customer/notifications': {
+      get: {
+        tags: ['Customer App'],
+        summary: 'List customer notifications (latest first)',
+        responses: {
+          200: {
+            description: 'Notifications list with id, title, message, type, isRead, createdAt',
+          },
+        },
+      },
+    },
+    '/customer/notifications/read-all': {
+      patch: {
+        tags: ['Customer App'],
+        summary: 'Mark all customer notifications as read',
+        responses: { 200: { description: 'All notifications marked as read' } },
+      },
+    },
     '/customer/addresses': {
       get: {
         tags: ['Customer App'],
