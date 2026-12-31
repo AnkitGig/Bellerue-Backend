@@ -2,6 +2,32 @@ import { prisma } from '../../config/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { buildPaginatedResponse, getPagination } from '../../utils/pagination';
 
+function enrichTrip<
+  T extends {
+    ratings?: { byRole: string; score: number }[];
+    vehicle?: { id: string; plate: string; model: string; [key: string]: unknown } | null;
+    operator?: { id: string; name: string; [key: string]: unknown } | null;
+  },
+>(trip: T) {
+  const myRating = trip.ratings?.find((r) => r.byRole === 'CUSTOMER')?.score ?? null;
+  return {
+    ...trip,
+    myRating,
+    vehicle: trip.vehicle
+      ? {
+          ...trip.vehicle,
+          plateNumber: trip.vehicle.plate,
+        }
+      : null,
+    operator: trip.operator
+      ? {
+          ...trip.operator,
+          companyName: trip.operator.name,
+        }
+      : null,
+  };
+}
+
 export const tripService = {
   async list(
     query: { page?: unknown; limit?: unknown; status?: string; operatorId?: string; driverId?: string; search?: string },
@@ -30,30 +56,33 @@ export const tripService = {
         take: limit,
         orderBy: { tripDate: 'desc' },
         include: {
+          category: { select: { id: true, name: true, slug: true, image: true, minSeats: true, maxSeats: true } },
           operator: { select: { id: true, name: true } },
-          driver: { include: { user: { select: { name: true, phone: true } } } },
-          vehicle: { select: { id: true, plate: true, model: true } },
+          driver: { include: { user: { select: { name: true, phone: true, avatar: true } } } },
+          vehicle: { select: { id: true, plate: true, model: true, colour: true, vehicleType: true, fuel: true, seats: true } },
+          ratings: { select: { byRole: true, score: true } },
         },
       }),
       prisma.trip.count({ where }),
     ]);
 
-    return buildPaginatedResponse(items, total, page, limit);
+    return buildPaginatedResponse(items.map(enrichTrip), total, page, limit);
   },
 
   async getById(id: string, scope: { operatorId?: string; driverId?: string; customerId?: string } = {}) {
     const trip = await prisma.trip.findFirst({
       where: { id, ...scope },
       include: {
+        category: { select: { id: true, name: true, slug: true, image: true, minSeats: true, maxSeats: true } },
         operator: true,
-        driver: { include: { user: { select: { name: true, phone: true } } } },
+        driver: { include: { user: { select: { name: true, phone: true, avatar: true } } } },
         vehicle: true,
-        customer: { include: { user: { select: { name: true, phone: true } } } },
+        customer: { include: { user: { select: { name: true, phone: true, avatar: true } } } },
         payment: true,
         ratings: true,
       },
     });
     if (!trip) throw new ApiError(404, 'Trip not found.');
-    return trip;
+    return enrichTrip(trip);
   },
 };

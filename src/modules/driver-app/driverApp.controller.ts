@@ -206,15 +206,17 @@ export const driverAppController = {
       if (!trip) throw new ApiError(404, 'Trip not found.');
 
       let extra: Record<string, unknown> = {};
-      if (status === 'COMPLETED') {
+      if (status === 'IN_PROGRESS') {
+        extra = { startedAt: new Date() };
+      } else if (status === 'COMPLETED') {
         const setting = await prisma.platformSetting.findUnique({ where: { id: 'default' } });
         const feeRate = setting?.feeRate ?? 0.05;
         const gross = Number(trip.amount);
         const fee = Math.round(gross * feeRate * 100) / 100;
         const driverEarning = Math.round(gross * 0.75 * 100) / 100;
-        extra = { platformFee: fee, driverEarning };
+        extra = { platformFee: fee, driverEarning, completedAt: new Date() };
       } else if (status === 'CANCELLED') {
-        extra = { cancelReason: req.body.reason ?? 'Cancelled by driver' };
+        extra = { cancelReason: req.body?.reason ?? 'Cancelled by driver' };
       }
 
       const updated = await prisma.trip.update({

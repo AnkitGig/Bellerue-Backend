@@ -268,6 +268,10 @@ model Trip {
   driverEarning   Decimal    @default(0) @db.Decimal(10, 2)
   platformFee     Decimal    @default(0) @db.Decimal(10, 2)
   paymentMethod   String     @default("card")
+  passengerCount  Int        @default(1)
+  invoiceStatus   String     @default("NONE")
+  startedAt       DateTime?
+  completedAt     DateTime?
   notes           String?    @db.Text
   status          TripStatus @default(REQUESTED)
   cancelReason  String?    @db.Text

@@ -885,7 +885,25 @@ export const swaggerSpec = {
       },
     },
     '/customer/trips': {
-      get: { tags: ['Customer App'], summary: 'Customer ride history', responses: { 200: { description: 'Trips' } } },
+      get: {
+        tags: ['Customer App'],
+        summary: 'Customer ride history (includes startedAt, completedAt, driver, vehicle, operator, category, passengerCount, invoiceStatus, myRating)',
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 10 } },
+          { name: 'status', in: 'query', schema: { type: 'string', enum: ['REQUESTED', 'ACCEPTED', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Paginated customer trips with driver, vehicle, operator, category, timing & rating metadata' } },
+      },
+    },
+    '/customer/trips/{id}': {
+      get: {
+        tags: ['Customer App'],
+        summary: 'Customer trip details & receipt (startedAt, completedAt, driver.user, vehicle, operator, category, passengerCount, invoiceStatus, myRating, payment, ratings)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Full trip details & receipt data' } },
+      },
     },
     '/customer/addresses': {
       get: {
