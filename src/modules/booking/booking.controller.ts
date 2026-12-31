@@ -133,45 +133,66 @@ export const bookingController = {
     });
   }),
 
-  nearbyDrivers: asyncHandler(async (_req: Request, res: Response) => {
+  nearbyDrivers: asyncHandler(async (req: Request, res: Response) => {
+    const qLat = req.query.lat !== undefined ? Number(req.query.lat) : NaN;
+    const qLng = req.query.lng !== undefined ? Number(req.query.lng) : NaN;
+    const radiusKm = req.query.radiusKm !== undefined ? Math.max(0.5, Number(req.query.radiusKm) || 10) : 10;
+    const hasCoords = Number.isFinite(qLat) && Number.isFinite(qLng);
+
     const mem = locationStore.getAll();
+    let list: { driverId: string; lat: number; lng: number; heading?: number; updatedAt: number }[];
+
     if (mem.length > 0) {
-      res.status(200).json({
-        success: true,
-        statusCode: 200,
-        data: mem,
+      list = mem;
+    } else {
+      // Fallback to PostgreSQL if server restarted (empty in-memory store)
+      const drivers = await prisma.driver.findMany({
+        where: {
+          isOnline: true,
+          currentLat: { not: null },
+          currentLng: { not: null },
+        },
+        select: {
+          id: true,
+          currentLat: true,
+          currentLng: true,
+          heading: true,
+          lastLocationAt: true,
+        },
       });
+      list = drivers.map((d) => ({
+        driverId: d.id,
+        lat: d.currentLat!,
+        lng: d.currentLng!,
+        heading: d.heading ?? undefined,
+        updatedAt: d.lastLocationAt ? d.lastLocationAt.getTime() : Date.now(),
+      }));
+    }
+
+    if (!hasCoords) {
+      res.status(200).json({ success: true, statusCode: 200, data: list });
       return;
     }
 
-    // Fallback to PostgreSQL if server restarted (empty in-memory store)
-    const drivers = await prisma.driver.findMany({
-      where: {
-        isOnline: true,
-        currentLat: { not: null },
-        currentLng: { not: null },
-      },
-      select: {
-        id: true,
-        currentLat: true,
-        currentLng: true,
-        heading: true,
-        lastLocationAt: true,
-      },
-    });
-
-    const data = drivers.map((d) => ({
-      driverId: d.id,
-      lat: d.currentLat!,
-      lng: d.currentLng!,
-      heading: d.heading ?? undefined,
-      updatedAt: d.lastLocationAt ? d.lastLocationAt.getTime() : Date.now(),
-    }));
+    const nearby = list
+      .map((d) => {
+        const R = 6371;
+        const toRad = (deg: number) => (deg * Math.PI) / 180;
+        const dLat = toRad(d.lat - qLat);
+        const dLng = toRad(d.lng - qLng);
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(qLat)) * Math.cos(toRad(d.lat)) * Math.sin(dLng / 2) ** 2;
+        const distanceKm = round2(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        return { ...d, distanceKm };
+      })
+      .filter((d) => d.distanceKm <= radiusKm)
+      .sort((a, b) => a.distanceKm - b.distanceKm);
 
     res.status(200).json({
       success: true,
       statusCode: 200,
-      data,
+      data: nearby,
     });
   }),
 

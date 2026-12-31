@@ -764,6 +764,19 @@ export const swaggerSpec = {
         tags: ['Driver App'],
         summary: 'Cancel ride',
         parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  reason: { type: 'string', example: 'Driver cancelled' },
+                },
+              },
+            },
+          },
+        },
         responses: { 200: { description: 'Cancelled' } },
       },
     },
@@ -807,8 +820,13 @@ export const swaggerSpec = {
     '/customer/booking/nearby-drivers': {
       get: {
         tags: ['Customer App'],
-        summary: 'Get nearby online drivers',
-        responses: { 200: { description: 'Live drivers list' } },
+        summary: 'Get nearby online drivers (filtered & sorted by distance when lat/lng passed)',
+        parameters: [
+          { name: 'lat', in: 'query', required: false, schema: { type: 'number', example: 50.8503 } },
+          { name: 'lng', in: 'query', required: false, schema: { type: 'number', example: 4.3517 } },
+          { name: 'radiusKm', in: 'query', required: false, schema: { type: 'number', default: 10, example: 10 } },
+        ],
+        responses: { 200: { description: 'Nearby online drivers sorted nearest first (with distanceKm)' } },
       },
     },
     '/customer/booking/request': {
@@ -848,9 +866,22 @@ export const swaggerSpec = {
     '/customer/booking/{tripId}/cancel': {
       post: {
         tags: ['Customer App'],
-        summary: 'Cancel ride',
+        summary: 'Cancel ride (stops sequential dispatch timer immediately)',
         parameters: [{ name: 'tripId', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: { 200: { description: 'Cancelled' } },
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  reason: { type: 'string', example: 'Changed plans' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Ride cancelled successfully' } },
       },
     },
     '/customer/trips': {
